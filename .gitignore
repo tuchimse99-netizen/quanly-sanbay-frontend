@@ -1,0 +1,16 @@
+# Node modules của React (không đẩy thư mục này lên)
+node_modules/
+dist/
+build/
+
+# Các file môi trường / cấu hình cá nhân
+.env
+.env.local
+
+# File rác hệ thống / IDE
+.DS_Store
+.vscode/
+Thumbs.db
+
+# File upload tạm thời hoặc log (nếu có)
+*.log
