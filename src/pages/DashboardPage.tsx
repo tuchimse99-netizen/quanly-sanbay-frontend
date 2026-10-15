@@ -9,6 +9,7 @@ import { Button } from '../components/common/Button'
 import { EmptyState } from '../components/common/EmptyState'
 import { PageHeader } from '../components/common/PageHeader'
 import { api } from '../lib/api'
+import { useAppStore } from '../store/useAppStore'
 
 interface DashboardMetrics {
   total_flights: number
@@ -58,17 +59,17 @@ function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Đã xảy ra lỗi không xác định.'
 }
 
-function formatDateTime(value: string): string {
+function formatDateTime(value: string, language: 'vi' | 'en'): string {
   const date = new Date(value.replace(' ', 'T'))
   return Number.isNaN(date.getTime())
     ? value
-    : new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(date)
+    : new Intl.DateTimeFormat(language === 'vi' ? 'vi-VN' : 'en-US', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(date)
 }
 
-function flightStatusLabel(status: FlightStatus): string {
-  if (status === 'Dung gio') return 'Đúng giờ'
-  if (status === 'Hoan') return 'Hoãn'
-  return 'Hủy'
+function flightStatusLabel(status: FlightStatus, isEnglish: boolean): string {
+  if (status === 'Dung gio') return isEnglish ? 'On time' : 'Đúng giờ'
+  if (status === 'Hoan') return isEnglish ? 'Delayed' : 'Hoãn'
+  return isEnglish ? 'Cancelled' : 'Hủy'
 }
 
 function MetricCard({
@@ -99,6 +100,8 @@ function MetricCard({
 }
 
 export function DashboardPage() {
+  const language = useAppStore((state) => state.language)
+  const isEnglish = language === 'en'
   const [metrics, setMetrics] = useState<DashboardMetrics>(zeroMetrics)
   const [upcomingFlights, setUpcomingFlights] = useState<Flight[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -128,11 +131,11 @@ export function DashboardPage() {
   return (
     <>
       <PageHeader
-        title="Tổng quan Sân bay"
-        description="Tình hình chuyến bay, hành khách và năng lực hạ tầng từ dữ liệu hiện tại."
+        title={isEnglish ? 'Airport Overview' : 'Tổng quan Sân bay'}
+        description={isEnglish ? 'Current flight, passenger, and airport infrastructure status.' : 'Tình hình chuyến bay, hành khách và năng lực hạ tầng từ dữ liệu hiện tại.'}
         actions={
           <Button type="button" variant="secondary" icon={<RefreshCw size={15} />} onClick={() => void loadDashboard()} loading={isLoading}>
-            Tải lại
+            {isEnglish ? 'Refresh' : 'Tải lại'}
           </Button>
         }
       />
@@ -141,8 +144,8 @@ export function DashboardPage() {
         <div role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">
           <AlertCircle size={18} className="mt-0.5 shrink-0" />
           <div className="flex-1">
-            <p>Không tải được dữ liệu tổng quan: {loadError}</p>
-            <button type="button" className="mt-1 font-semibold underline" onClick={() => void loadDashboard()}>Thử lại</button>
+            <p>{isEnglish ? 'Unable to load overview:' : 'Không tải được dữ liệu tổng quan:'} {loadError}</p>
+            <button type="button" className="mt-1 font-semibold underline" onClick={() => void loadDashboard()}>{isEnglish ? 'Try again' : 'Thử lại'}</button>
           </div>
         </div>
       )}
@@ -150,36 +153,38 @@ export function DashboardPage() {
       {isLoading && metrics.total_flights === 0 ? (
         <div className="flex items-center justify-center gap-2 py-20 text-sm text-slate-500" role="status">
           <Loader2 size={18} className="animate-spin" />
-          Đang tải tổng quan sân bay...
+          {isEnglish ? 'Loading airport overview...' : 'Đang tải tổng quan sân bay...'}
         </div>
       ) : !loadError ? (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <MetricCard
-              title="Tổng chuyến bay"
-              value={metrics.total_flights.toLocaleString('vi-VN')}
-              caption={`${metrics.flights_today} hôm nay · ${metrics.upcoming_flights} sắp khởi hành · ${metrics.today_delayed_flights} hoãn · ${metrics.today_cancelled_flights} hủy`}
+              title={isEnglish ? 'Total flights' : 'Tổng chuyến bay'}
+              value={metrics.total_flights.toLocaleString(isEnglish ? 'en-US' : 'vi-VN')}
+              caption={isEnglish
+                ? `${metrics.flights_today} today · ${metrics.upcoming_flights} upcoming · ${metrics.today_delayed_flights} delayed · ${metrics.today_cancelled_flights} cancelled`
+                : `${metrics.flights_today} hôm nay · ${metrics.upcoming_flights} sắp khởi hành · ${metrics.today_delayed_flights} hoãn · ${metrics.today_cancelled_flights} hủy`}
               icon={<Plane size={20} />}
               accent="bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-400"
             />
             <MetricCard
-              title="Hành khách"
-              value={metrics.total_passengers.toLocaleString('vi-VN')}
-              caption={`${metrics.active_passengers} hồ sơ đang hoạt động`}
+              title={isEnglish ? 'Passengers' : 'Hành khách'}
+              value={metrics.total_passengers.toLocaleString(isEnglish ? 'en-US' : 'vi-VN')}
+              caption={isEnglish ? `${metrics.active_passengers} active profiles` : `${metrics.active_passengers} hồ sơ đang hoạt động`}
               icon={<Users size={20} />}
               accent="bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-400"
             />
             <MetricCard
-              title="Cổng hoạt động"
+              title={isEnglish ? 'Operational gates' : 'Cổng hoạt động'}
               value={`${metrics.operational_gates} / ${metrics.total_gates}`}
-              caption="Sẵn sàng hoặc đang sử dụng"
+              caption={isEnglish ? 'Ready or in use' : 'Sẵn sàng hoặc đang sử dụng'}
               icon={<Building2 size={20} />}
               accent="bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400"
             />
             <MetricCard
-              title="Đường băng sẵn sàng"
+              title={isEnglish ? 'Runways ready' : 'Đường băng sẵn sàng'}
               value={`${metrics.ready_runways} / ${metrics.total_runways}`}
-              caption="Đường băng không ở trạng thái bảo trì"
+              caption={isEnglish ? 'Runways not under maintenance' : 'Đường băng không ở trạng thái bảo trì'}
               icon={<CheckCircle2 size={20} />}
               accent="bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400"
             />
@@ -188,29 +193,29 @@ export function DashboardPage() {
           <section className="mt-5 rounded-2xl border border-slate-200 bg-white shadow-soft dark:border-slate-800 dark:bg-slate-900">
             <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
               <div>
-                <h2 className="font-semibold text-slate-900 dark:text-white">Chuyến bay sắp khởi hành</h2>
-                <p className="text-xs text-slate-500">Các chuyến chưa hủy, sắp xếp theo giờ khởi hành</p>
+                <h2 className="font-semibold text-slate-900 dark:text-white">{isEnglish ? 'Upcoming flights' : 'Chuyến bay sắp khởi hành'}</h2>
+                <p className="text-xs text-slate-500">{isEnglish ? 'Non-cancelled flights, ordered by departure time' : 'Các chuyến chưa hủy, sắp xếp theo giờ khởi hành'}</p>
               </div>
               <Link to="/flights" className="inline-flex items-center gap-1 text-sm font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400">
-                Mở lịch chuyến bay <ArrowRight size={16} />
+                {isEnglish ? 'Open flight schedule' : 'Mở lịch chuyến bay'} <ArrowRight size={16} />
               </Link>
             </div>
             {isLoading && upcomingFlights.length === 0 ? (
               <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500">
-                <Loader2 size={17} className="animate-spin" /> Đang tải chuyến bay...
+                <Loader2 size={17} className="animate-spin" /> {isEnglish ? 'Loading flights...' : 'Đang tải chuyến bay...'}
               </div>
             ) : upcomingFlights.length === 0 ? (
-              <EmptyState title="Không có chuyến bay sắp tới" description="Lịch bay tiếp theo sẽ hiển thị tại đây." />
+              <EmptyState title={isEnglish ? 'No upcoming flights' : 'Không có chuyến bay sắp tới'} description={isEnglish ? 'Upcoming flights will appear here.' : 'Lịch bay tiếp theo sẽ hiển thị tại đây.'} />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[760px] text-left text-sm">
                   <thead className="bg-slate-50 text-xs text-slate-500 dark:bg-slate-950/50">
                     <tr>
-                      <th className="px-5 py-3">Chuyến bay</th>
-                      <th className="px-5 py-3">Hành trình</th>
-                      <th className="px-5 py-3">Khởi hành</th>
-                      <th className="px-5 py-3">Cổng / Đường băng</th>
-                      <th className="px-5 py-3">Trạng thái</th>
+                      <th className="px-5 py-3">{isEnglish ? 'Flight' : 'Chuyến bay'}</th>
+                      <th className="px-5 py-3">{isEnglish ? 'Route' : 'Hành trình'}</th>
+                      <th className="px-5 py-3">{isEnglish ? 'Departure' : 'Khởi hành'}</th>
+                      <th className="px-5 py-3">{isEnglish ? 'Gate / Runway' : 'Cổng / Đường băng'}</th>
+                      <th className="px-5 py-3">{isEnglish ? 'Status' : 'Trạng thái'}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -222,13 +227,13 @@ export function DashboardPage() {
                         </td>
                         <td className="px-5 py-4">{flight.diem_di} <span className="text-slate-400">→</span> {flight.diem_den}</td>
                         <td className="px-5 py-4 whitespace-nowrap">
-                          <span className="inline-flex items-center gap-1.5"><Clock3 size={14} className="text-slate-400" />{formatDateTime(flight.gio_khoihanh)}</span>
+                          <span className="inline-flex items-center gap-1.5"><Clock3 size={14} className="text-slate-400" />{formatDateTime(flight.gio_khoihanh, language)}</span>
                         </td>
                         <td className="px-5 py-4">
-                          <span className="block">{flight.ma_cong || 'Chưa phân cổng'}</span>
-                          <span className="text-xs text-slate-500">{flight.ma_duong_bang ? `Đường băng ${flight.ma_duong_bang}` : 'Chưa phân đường băng'}</span>
+                          <span className="block">{flight.ma_cong || (isEnglish ? 'Unassigned' : 'Chưa phân cổng')}</span>
+                          <span className="text-xs text-slate-500">{flight.ma_duong_bang ? `${isEnglish ? 'Runway' : 'Đường băng'} ${flight.ma_duong_bang}` : (isEnglish ? 'No runway assigned' : 'Chưa phân đường băng')}</span>
                         </td>
-                        <td className="px-5 py-4"><Badge value={flightStatusLabel(flight.trang_thai)} /></td>
+                        <td className="px-5 py-4"><Badge value={flightStatusLabel(flight.trang_thai, isEnglish)} /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -241,8 +246,8 @@ export function DashboardPage() {
             <Link to="/tickets" className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-soft transition hover:border-sky-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-sky-700">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">Vé tạo hôm nay</p>
-                  <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{metrics.tickets_today.toLocaleString('vi-VN')}</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">{isEnglish ? 'Tickets created today' : 'Vé tạo hôm nay'}</p>
+                  <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{metrics.tickets_today.toLocaleString(isEnglish ? 'en-US' : 'vi-VN')}</p>
                 </div>
                 <TicketIconWithArrow />
               </div>
@@ -250,8 +255,8 @@ export function DashboardPage() {
             <Link to="/tickets" className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-soft transition hover:border-emerald-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-700">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">Check-in hôm nay</p>
-                  <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{metrics.checkins_today.toLocaleString('vi-VN')}</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">{isEnglish ? 'Check-ins today' : 'Check-in hôm nay'}</p>
+                  <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{metrics.checkins_today.toLocaleString(isEnglish ? 'en-US' : 'vi-VN')}</p>
                 </div>
                 <div className="rounded-xl bg-emerald-50 p-2.5 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
                   <CheckCircle2 size={20} />

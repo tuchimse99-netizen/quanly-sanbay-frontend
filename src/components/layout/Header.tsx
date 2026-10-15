@@ -1,4 +1,4 @@
-import { Bell, Globe, Menu, Moon, Sun } from 'lucide-react'
+import { Globe, Menu, Moon, Sun } from 'lucide-react'
 import { useAppStore } from '../../store/useAppStore'
 import { useLocation } from 'react-router-dom'
 import { flushSync } from 'react-dom'
@@ -97,13 +97,6 @@ export function Header() {
           {theme === 'light' ? <Moon size={16} /> : <Sun size={16} className="text-amber-400" />}
         </button>
 
-        <button
-          className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition-all hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-        >
-          <Bell size={16} />
-          <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-950"></span>
-        </button>
-        
         <div className="ml-2 flex items-center gap-3 border-l border-slate-200 pl-3.5 dark:border-slate-800">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-600 to-indigo-800 text-sm font-bold text-white shadow-sm ring-2 ring-indigo-500/20">
             {userName.charAt(0)}

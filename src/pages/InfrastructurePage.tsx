@@ -35,6 +35,8 @@ function errorMessage(error: unknown): string {
 
 export function InfrastructurePage() {
   const addToast = useAppStore((state) => state.addToast)
+  const language = useAppStore((state) => state.language)
+  const isEnglish = language === 'en'
   const { user } = useAuth()
   const canManageInfrastructure = user?.role === 'Administrator'
   const [gates, setGates] = useState<Gate[]>([])
@@ -134,12 +136,12 @@ export function InfrastructurePage() {
         }
       }
       const { data } = await api.post<MutationResponse>('/infrastructure_api.php', { action, ...payload })
-      if (data.status !== 'success') throw new Error(data.message || 'Không thể lưu thông tin hạ tầng.')
+      if (data.status !== 'success') throw new Error(data.message || (isEnglish ? 'Unable to save infrastructure.' : 'Không thể lưu thông tin hạ tầng.'))
       setModalSection(null)
-      addToast(data.message || 'Đã lưu thông tin hạ tầng.')
+      addToast(data.message || (isEnglish ? 'Infrastructure saved.' : 'Đã lưu thông tin hạ tầng.'))
       await loadInfrastructure()
     } catch (error) {
-      addToast(`Không thể lưu: ${errorMessage(error)}`, 'error')
+      addToast(`${isEnglish ? 'Unable to save' : 'Không thể lưu'}: ${errorMessage(error)}`, 'error')
     } finally {
       setSaving(false)
     }
@@ -148,25 +150,27 @@ export function InfrastructurePage() {
   const remove = async (target: Section, item: Gate | Runway) => {
     if (deleting !== null) return
     if (target === 'gates' && (item as Gate).flight_count > 0) {
-      addToast('Không thể xóa cổng đang được chuyến bay tham chiếu. Hãy đổi cổng cho các chuyến bay trước.', 'error')
+      addToast(isEnglish ? 'This gate is assigned to a flight and cannot be deleted. Reassign the flights first.' : 'Không thể xóa cổng đang được chuyến bay tham chiếu. Hãy đổi cổng cho các chuyến bay trước.', 'error')
       return
     }
     if (target === 'runways' && (item as Runway).flight_count > 0) {
-      addToast('Không thể xóa đường băng đang được chuyến bay tham chiếu. Hãy đổi đường băng cho các chuyến bay trước.', 'error')
+      addToast(isEnglish ? 'This runway is assigned to a flight and cannot be deleted. Reassign the flights first.' : 'Không thể xóa đường băng đang được chuyến bay tham chiếu. Hãy đổi đường băng cho các chuyến bay trước.', 'error')
       return
     }
     const label = target === 'gates' ? (item as Gate).ma_cong : (item as Runway).ma_duong_bang
-    if (!window.confirm(`Bạn có chắc muốn xóa ${target === 'gates' ? 'cổng' : 'đường băng'} ${label}?`)) return
+    if (!window.confirm(isEnglish
+      ? `Are you sure you want to delete ${target === 'gates' ? 'gate' : 'runway'} ${label}?`
+      : `Bạn có chắc muốn xóa ${target === 'gates' ? 'cổng' : 'đường băng'} ${label}?`)) return
 
     setDeleting(item.id)
     try {
       const action = target === 'gates' ? 'delete_gate' : 'delete_runway'
       const { data } = await api.post<MutationResponse>('/infrastructure_api.php', { action, id: item.id })
-      if (data.status !== 'success') throw new Error(data.message || 'Không thể xóa hạ tầng.')
-      addToast(data.message || 'Đã xóa.')
+      if (data.status !== 'success') throw new Error(data.message || (isEnglish ? 'Unable to delete infrastructure.' : 'Không thể xóa hạ tầng.'))
+      addToast(data.message || (isEnglish ? 'Deleted.' : 'Đã xóa.'))
       await loadInfrastructure()
     } catch (error) {
-      addToast(`Không thể xóa: ${errorMessage(error)}`, 'error')
+      addToast(`${isEnglish ? 'Unable to delete' : 'Không thể xóa'}: ${errorMessage(error)}`, 'error')
     } finally {
       setDeleting(null)
     }
@@ -174,45 +178,47 @@ export function InfrastructurePage() {
 
   const isGateSection = section === 'gates'
   const hasData = isGateSection ? filteredGates.length > 0 : filteredRunways.length > 0
-  const heading = modalSection === 'gates' ? 'cổng lên máy bay' : 'đường băng'
+  const heading = modalSection === 'gates'
+    ? (isEnglish ? 'boarding gate' : 'cổng lên máy bay')
+    : (isEnglish ? 'runway' : 'đường băng')
   const statusText = (status: GateStatus | Runway['trang_thai']) => {
-    if (status === 'San sang') return 'Sẵn sàng'
-    if (status === 'Dang su dung') return 'Đang sử dụng'
-    return 'Bảo trì'
+    if (status === 'San sang') return isEnglish ? 'Ready' : 'Sẵn sàng'
+    if (status === 'Dang su dung') return isEnglish ? 'In use' : 'Đang sử dụng'
+    return isEnglish ? 'Under maintenance' : 'Bảo trì'
   }
 
   return (
     <>
       <PageHeader
-        title="Hạ tầng & Cổng"
-        description="Quản lý cổng lên máy bay, đường băng và theo dõi tài nguyên đang được lịch chuyến bay sử dụng."
+        title={isEnglish ? 'Infrastructure & Gates' : 'Hạ tầng & Cổng'}
+        description={isEnglish ? 'Manage boarding gates and runways and monitor resources assigned to flight schedules.' : 'Quản lý cổng lên máy bay, đường băng và theo dõi tài nguyên đang được lịch chuyến bay sử dụng.'}
         actions={
           canManageInfrastructure
-            ? <Button icon={<Plus size={17} />} onClick={() => openCreate(section)}>Thêm {isGateSection ? 'cổng' : 'đường băng'}</Button>
+            ? <Button icon={<Plus size={17} />} onClick={() => openCreate(section)}>{isEnglish ? 'Add' : 'Thêm'} {isGateSection ? (isEnglish ? 'gate' : 'cổng') : (isEnglish ? 'runway' : 'đường băng')}</Button>
             : undefined
         }
       />
 
       {!canManageInfrastructure && (
         <p className="mb-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-300">
-          Chế độ nhân viên: chỉ tra cứu trạng thái cổng và đường băng. Thay đổi hạ tầng do chủ sân bay quản lý.
+          {isEnglish ? 'Staff mode: gate and runway status is view-only. Infrastructure changes are managed by the airport owner.' : 'Chế độ nhân viên: chỉ tra cứu trạng thái cổng và đường băng. Thay đổi hạ tầng do chủ sân bay quản lý.'}
         </p>
       )}
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="flex gap-2">
           <Button variant={isGateSection ? 'primary' : 'secondary'} onClick={() => { setSection('gates'); setSearch('') }}>
-            Cổng ({gates.length})
+            {isEnglish ? 'Gates' : 'Cổng'} ({gates.length})
           </Button>
           <Button variant={!isGateSection ? 'primary' : 'secondary'} onClick={() => { setSection('runways'); setSearch('') }}>
-            Đường băng ({runways.length})
+            {isEnglish ? 'Runways' : 'Đường băng'} ({runways.length})
           </Button>
         </div>
         <div className="flex-1">
-          <SearchInput value={search} onChange={setSearch} placeholder={`Tìm ${isGateSection ? 'mã hoặc tên cổng' : 'mã hoặc tên đường băng'}...`} />
+          <SearchInput value={search} onChange={setSearch} placeholder={isEnglish ? `Search ${isGateSection ? 'gate' : 'runway'} code or name...` : `Tìm ${isGateSection ? 'mã hoặc tên cổng' : 'mã hoặc tên đường băng'}...`} />
         </div>
         <Button type="button" variant="secondary" icon={<RefreshCw size={15} />} onClick={() => void loadInfrastructure()} loading={isLoading}>
-          Tải lại
+          {isEnglish ? 'Refresh' : 'Tải lại'}
         </Button>
       </div>
 
@@ -227,29 +233,29 @@ export function InfrastructurePage() {
         {isLoading ? (
           <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500" role="status">
             <Loader2 size={18} className="animate-spin" />
-            Đang tải hạ tầng...
+            {isEnglish ? 'Loading infrastructure...' : 'Đang tải hạ tầng...'}
           </div>
         ) : loadError ? null : !hasData ? (
-          <EmptyState title="Chưa có dữ liệu" description="Thêm hạ tầng để bắt đầu quản lý." />
+          <EmptyState title={isEnglish ? 'No data yet' : 'Chưa có dữ liệu'} description={isEnglish ? 'Add infrastructure to get started.' : 'Thêm hạ tầng để bắt đầu quản lý.'} />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[700px] text-left text-sm">
               <thead className="bg-slate-50 text-xs text-slate-500 dark:bg-slate-950/50">
                 {isGateSection ? (
                   <tr>
-                    <th className="px-5 py-3">Mã cổng</th>
-                    <th className="px-5 py-3">Tên cổng / khu vực</th>
-                    <th className="px-5 py-3">Trạng thái</th>
-                    <th className="px-5 py-3">Chuyến bay tham chiếu</th>
-                    {canManageInfrastructure && <th className="px-5 py-3 text-right">Thao tác</th>}
+                    <th className="px-5 py-3">{isEnglish ? 'Gate code' : 'Mã cổng'}</th>
+                    <th className="px-5 py-3">{isEnglish ? 'Gate / area name' : 'Tên cổng / khu vực'}</th>
+                    <th className="px-5 py-3">{isEnglish ? 'Status' : 'Trạng thái'}</th>
+                    <th className="px-5 py-3">{isEnglish ? 'Assigned flights' : 'Chuyến bay tham chiếu'}</th>
+                    {canManageInfrastructure && <th className="px-5 py-3 text-right">{isEnglish ? 'Actions' : 'Thao tác'}</th>}
                   </tr>
                 ) : (
                   <tr>
-                    <th className="px-5 py-3">Mã đường băng</th>
-                    <th className="px-5 py-3">Tên đường băng</th>
-                    <th className="px-5 py-3">Trạng thái</th>
-                    <th className="px-5 py-3">Chuyến bay tham chiếu</th>
-                    {canManageInfrastructure && <th className="px-5 py-3 text-right">Thao tác</th>}
+                    <th className="px-5 py-3">{isEnglish ? 'Runway code' : 'Mã đường băng'}</th>
+                    <th className="px-5 py-3">{isEnglish ? 'Runway name' : 'Tên đường băng'}</th>
+                    <th className="px-5 py-3">{isEnglish ? 'Status' : 'Trạng thái'}</th>
+                    <th className="px-5 py-3">{isEnglish ? 'Assigned flights' : 'Chuyến bay tham chiếu'}</th>
+                    {canManageInfrastructure && <th className="px-5 py-3 text-right">{isEnglish ? 'Actions' : 'Thao tác'}</th>}
                   </tr>
                 )}
               </thead>
@@ -265,8 +271,8 @@ export function InfrastructurePage() {
                     </td>
                     <td className="px-5 py-4"><Badge value={statusText(gate.trang_thai)} /></td>
                     <td className="px-5 py-4">
-                      <span>{gate.flight_count} chuyến</span>
-                      {gate.upcoming_flight_count > 0 && <span className="ml-2 text-xs text-amber-600">({gate.upcoming_flight_count} sắp tới)</span>}
+                      <span>{gate.flight_count} {isEnglish ? 'flights' : 'chuyến'}</span>
+                      {gate.upcoming_flight_count > 0 && <span className="ml-2 text-xs text-amber-600">({gate.upcoming_flight_count} {isEnglish ? 'upcoming' : 'sắp tới'})</span>}
                     </td>
                     {canManageInfrastructure && <td className="px-5 py-4">
                       <div className="flex justify-end gap-1">
@@ -281,8 +287,8 @@ export function InfrastructurePage() {
                     <td className="px-5 py-4">{runway.ten_duong_bang}</td>
                     <td className="px-5 py-4"><Badge value={statusText(runway.trang_thai)} /></td>
                     <td className="px-5 py-4">
-                      <span>{runway.flight_count} chuyến</span>
-                      {runway.upcoming_flight_count > 0 && <span className="ml-2 text-xs text-amber-600">({runway.upcoming_flight_count} sắp tới)</span>}
+                      <span>{runway.flight_count} {isEnglish ? 'flights' : 'chuyến'}</span>
+                      {runway.upcoming_flight_count > 0 && <span className="ml-2 text-xs text-amber-600">({runway.upcoming_flight_count} {isEnglish ? 'upcoming' : 'sắp tới'})</span>}
                     </td>
                     {canManageInfrastructure && <td className="px-5 py-4">
                       <div className="flex justify-end gap-1">
@@ -299,7 +305,7 @@ export function InfrastructurePage() {
       </div>
 
       <p className="mt-3 text-xs text-slate-500">
-        Mỗi chuyến bay có thể được gán một đường băng. Không thể xóa đường băng đang được chuyến bay tham chiếu hoặc đưa đường băng vào bảo trì khi còn chuyến sắp sử dụng.
+        {isEnglish ? 'Each flight may be assigned one runway. A runway cannot be deleted while referenced by a flight or placed under maintenance while upcoming flights are assigned to it.' : 'Mỗi chuyến bay có thể được gán một đường băng. Không thể xóa đường băng đang được chuyến bay tham chiếu hoặc đưa đường băng vào bảo trì khi còn chuyến sắp sử dụng.'}
       </p>
 
       {canManageInfrastructure && <Modal
@@ -310,48 +316,48 @@ export function InfrastructurePage() {
         {modalSection === 'gates' ? (
           <form onSubmit={submit} className="space-y-4">
             <label className="block text-sm font-medium">
-              Mã cổng
+              {isEnglish ? 'Gate code' : 'Mã cổng'}
               <input required maxLength={20} value={gateForm.ma_cong} disabled={editingGateId !== null && (gates.find((gate) => gate.id === editingGateId)?.flight_count ?? 0) > 0} onChange={(event) => setGateForm({ ...gateForm, ma_cong: event.target.value })} placeholder="VD: A1" className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800" />
-              {editingGateId !== null && (gates.find((gate) => gate.id === editingGateId)?.flight_count ?? 0) > 0 && <span className="mt-1 block text-xs text-amber-600">Không thể đổi mã vì chuyến bay đang tham chiếu cổng này.</span>}
+              {editingGateId !== null && (gates.find((gate) => gate.id === editingGateId)?.flight_count ?? 0) > 0 && <span className="mt-1 block text-xs text-amber-600">{isEnglish ? 'The code cannot be changed while flights reference this gate.' : 'Không thể đổi mã vì chuyến bay đang tham chiếu cổng này.'}</span>}
             </label>
             <label className="block text-sm font-medium">
-              Tên cổng / khu vực
+              {isEnglish ? 'Gate / area name' : 'Tên cổng / khu vực'}
               <input required maxLength={50} value={gateForm.ten_cong} onChange={(event) => setGateForm({ ...gateForm, ten_cong: event.target.value })} placeholder="VD: Cổng A1 - Khu nội địa" className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800" />
             </label>
             <label className="block text-sm font-medium">
-              Trạng thái
+              {isEnglish ? 'Status' : 'Trạng thái'}
               <select value={gateForm.trang_thai} onChange={(event) => setGateForm({ ...gateForm, trang_thai: event.target.value as GateStatus })} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800">
-                <option value="San sang">Sẵn sàng</option>
-                <option value="Dang su dung">Đang sử dụng</option>
-                <option value="Bao tri">Bảo trì</option>
+                <option value="San sang">{isEnglish ? 'Ready' : 'Sẵn sàng'}</option>
+                <option value="Dang su dung">{isEnglish ? 'In use' : 'Đang sử dụng'}</option>
+                <option value="Bao tri">{isEnglish ? 'Under maintenance' : 'Bảo trì'}</option>
               </select>
             </label>
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="secondary" disabled={saving} onClick={() => setModalSection(null)}>Hủy</Button>
-              <Button type="submit" loading={saving}>Lưu cổng</Button>
+              <Button type="button" variant="secondary" disabled={saving} onClick={() => setModalSection(null)}>{isEnglish ? 'Cancel' : 'Hủy'}</Button>
+              <Button type="submit" loading={saving}>{isEnglish ? 'Save gate' : 'Lưu cổng'}</Button>
             </div>
           </form>
         ) : (
           <form onSubmit={submit} className="space-y-4">
             <label className="block text-sm font-medium">
-              Mã đường băng
+              {isEnglish ? 'Runway code' : 'Mã đường băng'}
               <input required maxLength={20} value={runwayForm.ma_duong_bang} onChange={(event) => setRunwayForm({ ...runwayForm, ma_duong_bang: event.target.value })} placeholder="VD: 01" className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800" />
             </label>
             <label className="block text-sm font-medium">
-              Tên đường băng
+              {isEnglish ? 'Runway name' : 'Tên đường băng'}
               <input required maxLength={100} value={runwayForm.ten_duong_bang} onChange={(event) => setRunwayForm({ ...runwayForm, ten_duong_bang: event.target.value })} placeholder="VD: Đường băng 01" className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800" />
             </label>
             <label className="block text-sm font-medium">
-              Trạng thái
+              {isEnglish ? 'Status' : 'Trạng thái'}
               <select value={runwayForm.trang_thai} onChange={(event) => setRunwayForm({ ...runwayForm, trang_thai: event.target.value as RunwayForm['trang_thai'] })} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800">
-                <option value="San sang">Sẵn sàng</option>
-                <option value="Bao tri">Bảo trì</option>
+                <option value="San sang">{isEnglish ? 'Ready' : 'Sẵn sàng'}</option>
+                <option value="Bao tri">{isEnglish ? 'Under maintenance' : 'Bảo trì'}</option>
               </select>
-              {editingRunwayId !== null && runways.find((runway) => runway.id === editingRunwayId)?.upcoming_flight_count ? <span className="mt-1 block text-xs text-amber-600">Đường băng có chuyến sắp tới; API sẽ từ chối chuyển sang bảo trì cho đến khi các chuyến được đổi đường băng.</span> : null}
+              {editingRunwayId !== null && runways.find((runway) => runway.id === editingRunwayId)?.upcoming_flight_count ? <span className="mt-1 block text-xs text-amber-600">{isEnglish ? 'Upcoming flights are assigned to this runway; maintenance is blocked until they are reassigned.' : 'Đường băng có chuyến sắp tới; hệ thống sẽ từ chối chuyển sang bảo trì cho đến khi các chuyến được đổi đường băng.'}</span> : null}
             </label>
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="secondary" disabled={saving} onClick={() => setModalSection(null)}>Hủy</Button>
-              <Button type="submit" loading={saving}>Lưu đường băng</Button>
+              <Button type="button" variant="secondary" disabled={saving} onClick={() => setModalSection(null)}>{isEnglish ? 'Cancel' : 'Hủy'}</Button>
+              <Button type="submit" loading={saving}>{isEnglish ? 'Save runway' : 'Lưu đường băng'}</Button>
             </div>
           </form>
         )}

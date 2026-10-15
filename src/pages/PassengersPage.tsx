@@ -54,12 +54,14 @@ function maskedIdentity(value: string): string {
   return `${'•'.repeat(Math.min(value.length - 4, 8))}${value.slice(-4)}`
 }
 
-function passengerStatusText(status: PassengerStatus): string {
-  return status === 'Active' ? 'Đang hoạt động' : 'Ngừng hoạt động'
+function passengerStatusText(status: PassengerStatus, isEnglish: boolean): string {
+  return status === 'Active' ? (isEnglish ? 'Active' : 'Đang hoạt động') : (isEnglish ? 'Inactive' : 'Ngừng hoạt động')
 }
 
 export function PassengersPage() {
   const addToast = useAppStore((state) => state.addToast)
+  const language = useAppStore((state) => state.language)
+  const isEnglish = language === 'en'
   const [passengers, setPassengers] = useState<Passenger[]>([])
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('All')
@@ -145,10 +147,10 @@ export function PassengersPage() {
       const { data } = await api.post<MutationResponse>('/passenger_api.php', payload)
       if (data.status !== 'success') throw new Error(data.message || 'Không thể lưu hành khách.')
       setModalOpen(false)
-      addToast(data.message || (editingId === null ? 'Đã thêm hành khách.' : 'Đã cập nhật hành khách.'))
+      addToast(data.message || (editingId === null ? (isEnglish ? 'Passenger added.' : 'Đã thêm hành khách.') : (isEnglish ? 'Passenger updated.' : 'Đã cập nhật hành khách.')))
       await loadPassengers()
     } catch (error) {
-      addToast(`Không thể lưu: ${getErrorMessage(error)}`, 'error')
+      addToast(`${isEnglish ? 'Unable to save' : 'Không thể lưu'}: ${getErrorMessage(error)}`, 'error')
     } finally {
       setIsSaving(false)
     }
@@ -156,19 +158,19 @@ export function PassengersPage() {
 
   const deletePassenger = async (passenger: Passenger) => {
     if (passenger.ticket_count > 0) {
-      addToast('Không thể xóa hành khách đã có vé. Hãy giữ hồ sơ để bảo toàn lịch sử vé.', 'error')
+      addToast(isEnglish ? 'A passenger with tickets cannot be deleted. Keep the record to preserve ticket history.' : 'Không thể xóa hành khách đã có vé. Hãy giữ hồ sơ để bảo toàn lịch sử vé.', 'error')
       return
     }
-    if (deletingId !== null || !window.confirm(`Bạn có chắc muốn xóa hồ sơ hành khách ${passenger.ho_ten}?`)) return
+    if (deletingId !== null || !window.confirm(isEnglish ? `Are you sure you want to delete passenger record ${passenger.ho_ten}?` : `Bạn có chắc muốn xóa hồ sơ hành khách ${passenger.ho_ten}?`)) return
     setDeletingId(passenger.id)
     try {
       const { data } = await api.post<MutationResponse>('/passenger_api.php', { action: 'delete', id: passenger.id })
       if (data.status !== 'success') throw new Error(data.message || 'Không thể xóa hành khách.')
       setSelectedPassenger(null)
-      addToast(data.message || 'Đã xóa hành khách.')
+      addToast(data.message || (isEnglish ? 'Passenger deleted.' : 'Đã xóa hành khách.'))
       await loadPassengers()
     } catch (error) {
-      addToast(`Không thể xóa: ${getErrorMessage(error)}`, 'error')
+      addToast(`${isEnglish ? 'Unable to delete' : 'Không thể xóa'}: ${getErrorMessage(error)}`, 'error')
     } finally {
       setDeletingId(null)
     }
@@ -177,11 +179,11 @@ export function PassengersPage() {
   return (
     <>
       <PageHeader
-        title="Hành khách"
-        description={`Quản lý ${passengers.length} hồ sơ hành khách và thông tin giấy tờ.`}
+        title={isEnglish ? 'Passengers' : 'Hành khách'}
+        description={isEnglish ? `Manage ${passengers.length} passenger records and identification details.` : `Quản lý ${passengers.length} hồ sơ hành khách và thông tin giấy tờ.`}
         actions={
           <Button icon={<Plus size={17} />} onClick={openCreate}>
-            Thêm hành khách
+            {isEnglish ? 'Add passenger' : 'Thêm hành khách'}
           </Button>
         }
       />
@@ -194,7 +196,7 @@ export function PassengersPage() {
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Tìm tên, mã, CCCD/hộ chiếu, liên hệ..."
+              placeholder={isEnglish ? 'Search name, code, ID/passport, or contact...' : 'Tìm tên, mã, CCCD/hộ chiếu, liên hệ...'}
               className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm dark:border-slate-700 dark:bg-slate-900"
             />
           </div>
@@ -202,14 +204,14 @@ export function PassengersPage() {
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
             className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
-            aria-label="Lọc theo trạng thái"
+            aria-label={isEnglish ? 'Filter by status' : 'Lọc theo trạng thái'}
           >
-            <option value="All">Tất cả trạng thái</option>
-            <option value="Active">Đang hoạt động</option>
-            <option value="Inactive">Ngừng hoạt động</option>
+            <option value="All">{isEnglish ? 'All statuses' : 'Tất cả trạng thái'}</option>
+            <option value="Active">{isEnglish ? 'Active' : 'Đang hoạt động'}</option>
+            <option value="Inactive">{isEnglish ? 'Inactive' : 'Ngừng hoạt động'}</option>
           </select>
           <Button type="button" variant="secondary" icon={<RefreshCw size={15} />} onClick={() => void loadPassengers()} loading={isLoading}>
-            Tải lại
+            {isEnglish ? 'Refresh' : 'Tải lại'}
           </Button>
         </div>
 
@@ -223,25 +225,25 @@ export function PassengersPage() {
         {isLoading ? (
           <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500" role="status">
             <Loader2 size={18} className="animate-spin" />
-            Đang tải hành khách...
+            {isEnglish ? 'Loading passengers...' : 'Đang tải hành khách...'}
           </div>
         ) : loadError ? null : filteredPassengers.length === 0 ? (
           <EmptyState
-            title={passengers.length === 0 ? 'Chưa có hành khách' : 'Không tìm thấy hành khách'}
-            description={passengers.length === 0 ? 'Thêm hồ sơ hành khách để bắt đầu quản lý.' : 'Thử thay đổi từ khóa hoặc bộ lọc.'}
+            title={passengers.length === 0 ? (isEnglish ? 'No passengers yet' : 'Chưa có hành khách') : (isEnglish ? 'No passengers found' : 'Không tìm thấy hành khách')}
+            description={passengers.length === 0 ? (isEnglish ? 'Add a passenger record to get started.' : 'Thêm hồ sơ hành khách để bắt đầu quản lý.') : (isEnglish ? 'Try changing your search or filters.' : 'Thử thay đổi từ khóa hoặc bộ lọc.')}
           />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="bg-slate-50 text-xs text-slate-500 dark:bg-slate-950/50">
                 <tr>
-                  <th className="px-5 py-3">Hành khách</th>
-                  <th className="px-5 py-3">CCCD / Hộ chiếu</th>
-                  <th className="px-5 py-3">Quốc tịch</th>
-                  <th className="px-5 py-3">Liên hệ</th>
-                  <th className="px-5 py-3">Vé</th>
-                  <th className="px-5 py-3">Trạng thái</th>
-                  <th className="px-5 py-3 text-right">Thao tác</th>
+                  <th className="px-5 py-3">{isEnglish ? 'Passenger' : 'Hành khách'}</th>
+                  <th className="px-5 py-3">{isEnglish ? 'ID / Passport' : 'CCCD / Hộ chiếu'}</th>
+                  <th className="px-5 py-3">{isEnglish ? 'Nationality' : 'Quốc tịch'}</th>
+                  <th className="px-5 py-3">{isEnglish ? 'Contact' : 'Liên hệ'}</th>
+                  <th className="px-5 py-3">{isEnglish ? 'Tickets' : 'Vé'}</th>
+                  <th className="px-5 py-3">{isEnglish ? 'Status' : 'Trạng thái'}</th>
+                  <th className="px-5 py-3 text-right">{isEnglish ? 'Actions' : 'Thao tác'}</th>
                 </tr>
               </thead>
               <tbody>
@@ -259,18 +261,18 @@ export function PassengersPage() {
                       </button>
                     </td>
                     <td className="px-5 py-4 font-mono text-slate-600 dark:text-slate-300">{maskedIdentity(passenger.cccd_passport)}</td>
-                    <td className="px-5 py-4">{passenger.quoc_tich || 'Chưa cập nhật'}</td>
+                    <td className="px-5 py-4">{passenger.quoc_tich || (isEnglish ? 'Not updated' : 'Chưa cập nhật')}</td>
                     <td className="px-5 py-4">
                       <span className="block">{passenger.so_dien_thoai || '—'}</span>
                       <span className="text-xs text-slate-500">{passenger.email || '—'}</span>
                     </td>
                     <td className="px-5 py-4">{passenger.ticket_count}</td>
-                    <td className="px-5 py-4"><Badge value={passengerStatusText(passenger.trang_thai)} /></td>
+                    <td className="px-5 py-4"><Badge value={passengerStatusText(passenger.trang_thai, isEnglish)} /></td>
                     <td className="px-5 py-4">
                       <div className="flex justify-end gap-1">
-                        <Button type="button" variant="ghost" size="sm" icon={<Eye size={16} />} onClick={() => setSelectedPassenger(passenger)} aria-label={`Xem ${passenger.ho_ten}`} />
-                        <Button type="button" variant="ghost" size="sm" icon={<Pencil size={16} />} onClick={() => openEdit(passenger)} aria-label={`Sửa ${passenger.ho_ten}`} />
-                        <Button type="button" variant="ghost" size="sm" icon={deletingId === passenger.id ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />} disabled={deletingId !== null || passenger.ticket_count > 0} onClick={() => void deletePassenger(passenger)} aria-label={`Xóa ${passenger.ho_ten}`} />
+                        <Button type="button" variant="ghost" size="sm" icon={<Eye size={16} />} onClick={() => setSelectedPassenger(passenger)} aria-label={`${isEnglish ? 'View' : 'Xem'} ${passenger.ho_ten}`} />
+                        <Button type="button" variant="ghost" size="sm" icon={<Pencil size={16} />} onClick={() => openEdit(passenger)} aria-label={`${isEnglish ? 'Edit' : 'Sửa'} ${passenger.ho_ten}`} />
+                        <Button type="button" variant="ghost" size="sm" icon={deletingId === passenger.id ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />} disabled={deletingId !== null || passenger.ticket_count > 0} onClick={() => void deletePassenger(passenger)} aria-label={`${isEnglish ? 'Delete' : 'Xóa'} ${passenger.ho_ten}`} />
                       </div>
                     </td>
                   </tr>
@@ -283,33 +285,33 @@ export function PassengersPage() {
 
       <p className="mt-3 flex items-center gap-2 text-xs text-slate-500">
         <Users size={15} />
-        Mã hành khách được tạo tự động. CCCD/hộ chiếu được ẩn một phần trong danh sách; hồ sơ có vé không thể bị xóa.
+        {isEnglish ? 'Passenger codes are generated automatically. ID/passport numbers are partially masked; records linked to tickets cannot be deleted.' : 'Mã hành khách được tạo tự động. CCCD/hộ chiếu được ẩn một phần trong danh sách; hồ sơ có vé không thể bị xóa.'}
       </p>
 
       <Modal
         open={modalOpen}
         onClose={() => { if (!isSaving) setModalOpen(false) }}
-        title={editingId === null ? 'Thêm hành khách' : 'Cập nhật hành khách'}
-        description="Thông tin được lưu trong MySQL và dùng mã hành khách để liên kết vé."
+        title={editingId === null ? (isEnglish ? 'Add passenger' : 'Thêm hành khách') : (isEnglish ? 'Update passenger' : 'Cập nhật hành khách')}
+        description={isEnglish ? 'Details are saved in MySQL and linked to tickets using the passenger code.' : 'Thông tin được lưu trong MySQL và dùng mã hành khách để liên kết vé.'}
       >
         <form onSubmit={savePassenger} className="space-y-4">
           <label className="block text-sm font-medium">
-            Họ và tên
+            {isEnglish ? 'Full name' : 'Họ và tên'}
             <input required maxLength={100} value={editing.ho_ten} onChange={(event) => setEditing({ ...editing, ho_ten: event.target.value })} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800" />
           </label>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm font-medium">
-              CCCD / Hộ chiếu
+              {isEnglish ? 'ID / Passport' : 'CCCD / Hộ chiếu'}
               <input required maxLength={30} value={editing.cccd_passport} onChange={(event) => setEditing({ ...editing, cccd_passport: event.target.value })} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800" />
             </label>
             <label className="block text-sm font-medium">
-              Quốc tịch
-              <input required maxLength={80} value={editing.quoc_tich} onChange={(event) => setEditing({ ...editing, quoc_tich: event.target.value })} placeholder="VD: Việt Nam" className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800" />
+              {isEnglish ? 'Nationality' : 'Quốc tịch'}
+              <input required maxLength={80} value={editing.quoc_tich} onChange={(event) => setEditing({ ...editing, quoc_tich: event.target.value })} placeholder={isEnglish ? 'e.g. Vietnamese' : 'VD: Việt Nam'} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800" />
             </label>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm font-medium">
-              Số điện thoại
+              {isEnglish ? 'Phone number' : 'Số điện thoại'}
               <input type="tel" maxLength={20} value={editing.so_dien_thoai} onChange={(event) => setEditing({ ...editing, so_dien_thoai: event.target.value })} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800" />
             </label>
             <label className="block text-sm font-medium">
@@ -318,15 +320,15 @@ export function PassengersPage() {
             </label>
           </div>
           <label className="block text-sm font-medium">
-            Trạng thái
+            {isEnglish ? 'Status' : 'Trạng thái'}
             <select value={editing.trang_thai} onChange={(event) => setEditing({ ...editing, trang_thai: event.target.value as PassengerStatus })} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800">
-              <option value="Active">Đang hoạt động</option>
-              <option value="Inactive">Ngừng hoạt động</option>
+              <option value="Active">{isEnglish ? 'Active' : 'Đang hoạt động'}</option>
+              <option value="Inactive">{isEnglish ? 'Inactive' : 'Ngừng hoạt động'}</option>
             </select>
           </label>
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" disabled={isSaving} onClick={() => setModalOpen(false)}>Hủy</Button>
-            <Button type="submit" loading={isSaving}>{editingId === null ? 'Thêm hành khách' : 'Lưu thay đổi'}</Button>
+            <Button type="button" variant="secondary" disabled={isSaving} onClick={() => setModalOpen(false)}>{isEnglish ? 'Cancel' : 'Hủy'}</Button>
+            <Button type="submit" loading={isSaving}>{editingId === null ? (isEnglish ? 'Add passenger' : 'Thêm hành khách') : (isEnglish ? 'Save changes' : 'Lưu thay đổi')}</Button>
           </div>
         </form>
       </Modal>
@@ -334,23 +336,23 @@ export function PassengersPage() {
       <Modal
         open={selectedPassenger !== null}
         onClose={() => setSelectedPassenger(null)}
-        title={selectedPassenger?.ho_ten ?? 'Thông tin hành khách'}
-        description={selectedPassenger ? `Mã hành khách ${selectedPassenger.ma_hk}` : undefined}
+        title={selectedPassenger?.ho_ten ?? (isEnglish ? 'Passenger details' : 'Thông tin hành khách')}
+        description={selectedPassenger ? `${isEnglish ? 'Passenger code' : 'Mã hành khách'} ${selectedPassenger.ma_hk}` : undefined}
       >
         {selectedPassenger && (
           <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              <div><p className="text-xs text-slate-500">CCCD / Hộ chiếu</p><p className="mt-1 font-mono font-medium">{selectedPassenger.cccd_passport}</p></div>
-              <div><p className="text-xs text-slate-500">Quốc tịch</p><p className="mt-1 font-medium">{selectedPassenger.quoc_tich || 'Chưa cập nhật'}</p></div>
-              <div><p className="text-xs text-slate-500">Số điện thoại</p><p className="mt-1 font-medium">{selectedPassenger.so_dien_thoai || 'Chưa cập nhật'}</p></div>
-              <div><p className="text-xs text-slate-500">Email</p><p className="mt-1 font-medium">{selectedPassenger.email || 'Chưa cập nhật'}</p></div>
-              <div><p className="text-xs text-slate-500">Số vé liên kết</p><p className="mt-1 font-medium">{selectedPassenger.ticket_count}</p></div>
-              <div><p className="text-xs text-slate-500">Trạng thái</p><div className="mt-1"><Badge value={passengerStatusText(selectedPassenger.trang_thai)} /></div></div>
+              <div><p className="text-xs text-slate-500">{isEnglish ? 'ID / Passport' : 'CCCD / Hộ chiếu'}</p><p className="mt-1 font-mono font-medium">{selectedPassenger.cccd_passport}</p></div>
+              <div><p className="text-xs text-slate-500">{isEnglish ? 'Nationality' : 'Quốc tịch'}</p><p className="mt-1 font-medium">{selectedPassenger.quoc_tich || (isEnglish ? 'Not updated' : 'Chưa cập nhật')}</p></div>
+              <div><p className="text-xs text-slate-500">{isEnglish ? 'Phone number' : 'Số điện thoại'}</p><p className="mt-1 font-medium">{selectedPassenger.so_dien_thoai || (isEnglish ? 'Not updated' : 'Chưa cập nhật')}</p></div>
+              <div><p className="text-xs text-slate-500">Email</p><p className="mt-1 font-medium">{selectedPassenger.email || (isEnglish ? 'Not updated' : 'Chưa cập nhật')}</p></div>
+              <div><p className="text-xs text-slate-500">{isEnglish ? 'Linked tickets' : 'Số vé liên kết'}</p><p className="mt-1 font-medium">{selectedPassenger.ticket_count}</p></div>
+              <div><p className="text-xs text-slate-500">{isEnglish ? 'Status' : 'Trạng thái'}</p><div className="mt-1"><Badge value={passengerStatusText(selectedPassenger.trang_thai, isEnglish)} /></div></div>
             </div>
-            {selectedPassenger.ticket_count > 0 && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">Hành khách này đang có vé; không thể xóa hồ sơ để bảo toàn lịch sử.</p>}
+            {selectedPassenger.ticket_count > 0 && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">{isEnglish ? 'This passenger has tickets; the record cannot be deleted to preserve history.' : 'Hành khách này đang có vé; không thể xóa hồ sơ để bảo toàn lịch sử.'}</p>}
             <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-              <Button type="button" variant="secondary" onClick={() => setSelectedPassenger(null)}>Đóng</Button>
-              <Button type="button" icon={<Pencil size={16} />} onClick={() => openEdit(selectedPassenger)}>Sửa hồ sơ</Button>
+              <Button type="button" variant="secondary" onClick={() => setSelectedPassenger(null)}>{isEnglish ? 'Close' : 'Đóng'}</Button>
+              <Button type="button" icon={<Pencil size={16} />} onClick={() => openEdit(selectedPassenger)}>{isEnglish ? 'Edit record' : 'Sửa hồ sơ'}</Button>
             </div>
           </div>
         )}
