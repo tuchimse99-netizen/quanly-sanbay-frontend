@@ -1,86 +1,95 @@
-import { 
-  BarChart3, 
-  FolderKanban, 
-  LayoutDashboard, 
-  LogOut, 
-  MessageSquare, 
-  Package, 
-  Settings, 
-  ShoppingBag, 
+import {
+  BarChart3,
+  Building2,
+  LayoutDashboard,
+  LogOut,
+  MessageSquare,
+  Plane,
+  Settings,
+  Ticket,
   Users,
-  ChevronRight
+  ChevronRight,
 } from 'lucide-react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, useNavigate } from 'react-router-dom'
 import { useAppStore } from '../../store/useAppStore'
 import { useState, useEffect } from 'react'
+import { api } from '../../lib/api'
+import { useAuth } from '../../auth/AuthProvider'
 
 const navigation = [
   { name: { en: 'Dashboard', vi: 'Tổng quan' }, href: '/dashboard', icon: LayoutDashboard, roles: ['Administrator', 'Nhân viên'], badgeKey: null },
-  { name: { en: 'Products', vi: 'Sản phẩm' }, href: '/products', icon: Package, roles: ['Administrator', 'Nhân viên'], badgeKey: 'products' },
-  { name: { en: 'Categories', vi: 'Danh mục' }, href: '/categories', icon: FolderKanban, roles: ['Administrator', 'Nhân viên'], badgeKey: null },
-  { name: { en: 'Orders', vi: 'Đơn hàng' }, href: '/orders', icon: ShoppingBag, roles: ['Administrator', 'Nhân viên'], badgeKey: 'orders' },
-  { name: { en: 'Customers', vi: 'Khách hàng' }, href: '/customers', icon: Users, roles: ['Administrator', 'Nhân viên'], badgeKey: 'customers' },
+  { name: { en: 'Flights', vi: 'Chuyến bay' }, href: '/flights', icon: Plane, roles: ['Administrator', 'Nhân viên'], badgeKey: 'flights' },
+  { name: { en: 'Infrastructure', vi: 'Hạ tầng & Cổng' }, href: '/infrastructure', icon: Building2, roles: ['Administrator', 'Nhân viên'], badgeKey: null },
+  { name: { en: 'Tickets & Check-in', vi: 'Vé & Check-in' }, href: '/tickets', icon: Ticket, roles: ['Administrator', 'Nhân viên'], badgeKey: 'tickets' },
+  { name: { en: 'Passengers', vi: 'Hành khách' }, href: '/passengers', icon: Users, roles: ['Administrator', 'Nhân viên'], badgeKey: 'passengers' },
   { name: { en: 'Analytics', vi: 'Thống kê' }, href: '/analytics', icon: BarChart3, roles: ['Administrator'], badgeKey: null },
-  { name: { en: 'Messages', vi: 'Tin nhắn' }, href: '/messages', icon: MessageSquare, roles: ['Administrator', 'Nhân viên'], staticBadge: 'NEW' },
+  { name: { en: 'Announcements & Dispatch', vi: 'Thông báo & Điều phối' }, href: '/messages', icon: MessageSquare, roles: ['Administrator', 'Nhân viên'], badgeKey: null },
   { name: { en: 'Settings', vi: 'Cài đặt' }, href: '/settings', icon: Settings, roles: ['Administrator'], badgeKey: null },
 ]
 
 export function Sidebar() {
-  const { language } = useAppStore()
-  const [userRole, setUserRole] = useState('Nhân viên')
-  const [counts, setCounts] = useState<{ products?: number; orders?: number; customers?: number }>({})
+  const { language, addToast } = useAppStore()
+  const { user, signOut } = useAuth()
+  const navigate = useNavigate()
+  const [counts, setCounts] = useState<{ flights?: number; tickets?: number; passengers?: number }>({})
 
-  // State quản lý Store Name động
-  const [storeName, setStoreName] = useState<string>(() => {
-    return localStorage.getItem('store_name') || 'TTUS STORE'
+  // State quản lý Tên Sân bay động
+  const [airportName, setAirportName] = useState<string>(() => {
+    return localStorage.getItem('store_name') || 'HAN AIRPORT'
   })
 
   useEffect(() => {
-    // Lắng nghe sự kiện cập nhật Store Name
-    const handleStoreNameUpdate = () => {
+    const handleAirportNameUpdate = () => {
       const savedName = localStorage.getItem('store_name')
       if (savedName) {
-        setStoreName(savedName)
+        setAirportName(savedName)
       }
     }
 
-    window.addEventListener('store_name_updated', handleStoreNameUpdate)
-    window.addEventListener('storage', handleStoreNameUpdate)
+    window.addEventListener('store_name_updated', handleAirportNameUpdate)
+    window.addEventListener('storage', handleAirportNameUpdate)
 
-    // 1. Lấy thông tin Role của user
-    fetch('http://localhost/quanly-log/php/get-user.php', {
-      credentials: 'include'
-    })
-      .then(res => res.json())
-      .then(data => {
-        if (data.status === 'success') {
-          setUserRole(data.role)
+    api.get<{ status: string; data?: unknown[] }>('/flight_api.php')
+      .then(({ data }) => {
+        if (data.status === 'success' && Array.isArray(data.data)) {
+          setCounts((current) => ({ ...current, flights: data.data!.length }))
         }
       })
-      .catch(err => console.error("Lỗi lấy role sidebar:", err))
+      .catch(err => console.error('Lỗi lấy số chuyến bay sidebar:', err))
 
-    // 2. Lấy số đếm thực tế (Sản phẩm, Đơn hàng, Khách hàng) từ DB
-    fetch('http://localhost/quanly-log/php/get-counts.php', {
-      credentials: 'include'
-    })
-      .then(res => res.json())
-      .then(data => {
-        if (data.status === 'success') {
-          setCounts(data.data)
+    api.get<{ status: string; data?: unknown[] }>('/passenger_api.php')
+      .then(({ data }) => {
+        if (data.status === 'success' && Array.isArray(data.data)) {
+          setCounts((current) => ({ ...current, passengers: data.data!.length }))
         }
       })
-      .catch(err => console.error("Lỗi lấy số liệu badge sidebar:", err))
+      .catch(err => console.error('Lỗi lấy số hành khách sidebar:', err))
+
+    api.get<{ status: string; data?: unknown[] }>('/ticket_api.php')
+      .then(({ data }) => {
+        if (data.status === 'success' && Array.isArray(data.data)) {
+          setCounts((current) => ({ ...current, tickets: data.data!.length }))
+        }
+      })
+      .catch(err => console.error('Lỗi lấy số vé sidebar:', err))
 
     return () => {
-      window.removeEventListener('store_name_updated', handleStoreNameUpdate)
-      window.removeEventListener('storage', handleStoreNameUpdate)
+      window.removeEventListener('store_name_updated', handleAirportNameUpdate)
+      window.removeEventListener('storage', handleAirportNameUpdate)
     }
   }, [])
 
-  const filteredNavigation = navigation.filter(item => item.roles.includes(userRole))
+  const filteredNavigation = navigation.filter(item => {
+    return user !== null && item.roles.includes(user.role)
+  });
 
-  const handleLogout = () => {
-    window.location.href = 'http://localhost/quanly-log/php/logout.php'
+  const handleLogout = async () => {
+    try {
+      await signOut()
+      navigate('/login', { replace: true })
+    } catch (error) {
+      addToast(error instanceof Error ? error.message : 'Không thể đăng xuất khỏi máy chủ.', 'error')
+    }
   }
 
   return (
@@ -88,17 +97,16 @@ export function Sidebar() {
       {/* Brand Header */}
       <div className="flex h-16 items-center justify-between border-b border-slate-100 px-5 dark:border-slate-800/80">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 text-white font-bold text-base shadow-md shadow-indigo-500/20">
-            Q
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-sky-600 to-indigo-600 text-white font-bold text-base shadow-md shadow-sky-500/20">
+            ✈
           </div>
           <div className="flex flex-col">
-            {/* Hiển thị Store Name động từ State */}
-            <span className="font-bold text-slate-900 dark:text-white text-sm tracking-tight truncate max-w-[140px]" title={storeName}>
-              {storeName}
+            <span className="font-bold text-slate-900 dark:text-white text-sm tracking-tight truncate max-w-[140px]" title={airportName}>
+              {airportName}
             </span>
             <span className="flex items-center gap-1.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              {language === 'vi' ? 'Chi nhánh Hà Nội' : 'Hanoi Branch'}
+              {language === 'vi' ? 'Hệ thống Quản lý' : 'Management System'}
             </span>
           </div>
         </div>
@@ -108,7 +116,7 @@ export function Sidebar() {
       <div className="flex-1 space-y-6 overflow-y-auto p-3.5">
         <div>
           <p className="px-3 text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-2">
-            {language === 'vi' ? 'Menu chính' : 'Main Menu'}
+            {language === 'vi' ? 'Menu điều hành' : 'Operations Menu'}
           </p>
           <nav className="space-y-1">
             {filteredNavigation.map((item) => {
@@ -118,7 +126,7 @@ export function Sidebar() {
               let badgeValue: string | number | null = null
               if (item.badgeKey && counts[item.badgeKey as keyof typeof counts] !== undefined) {
                 badgeValue = counts[item.badgeKey as keyof typeof counts]!
-              } else if (item.staticBadge) {
+              } else if ('staticBadge' in item && typeof item.staticBadge === 'string' && item.staticBadge) {
                 badgeValue = item.staticBadge
               }
 
@@ -129,7 +137,7 @@ export function Sidebar() {
                   className={({ isActive }) =>
                     `group relative flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-150 ${
                       isActive
-                        ? 'bg-indigo-50 text-indigo-600 font-bold dark:bg-indigo-600 dark:text-white shadow-sm'
+                        ? 'bg-sky-50 text-sky-600 font-bold dark:bg-sky-600 dark:text-white shadow-sm'
                         : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/60 dark:hover:text-white'
                     }`
                   }
@@ -138,17 +146,17 @@ export function Sidebar() {
                     <>
                       <div className="flex items-center gap-3">
                         <Icon size={18} className={`transition-colors ${
-                          isActive 
-                            ? 'text-indigo-600 dark:text-white' 
-                            : 'text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400'
+                          isActive
+                            ? 'text-sky-600 dark:text-white'
+                            : 'text-slate-400 group-hover:text-sky-600 dark:group-hover:text-sky-400'
                         }`} />
                         <span>{itemName}</span>
                       </div>
                       
                       {badgeValue !== null && (
                         <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
-                          isActive 
-                            ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/40 dark:text-white' 
+                          isActive
+                            ? 'bg-sky-100 text-sky-700 dark:bg-sky-500/40 dark:text-white'
                             : badgeValue === 'NEW'
                               ? 'bg-emerald-50 text-emerald-600 border border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-400 dark:border-emerald-500/30'
                               : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
