@@ -9,6 +9,7 @@ import { PassengersPage } from './pages/PassengersPage'
 import { AnalyticsPage } from './pages/AnalyticsPage'
 import { MessagesPage } from './pages/MessagesPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { StaffPage } from './pages/StaffPage'
 import { LoginPage } from './pages/LoginPage'
 
 export default function App() {
@@ -30,6 +31,7 @@ export default function App() {
             <Route path="/messages" element={<MessagesPage />} />
             <Route element={<RequireRole role="Administrator" />}>
               <Route path="/analytics" element={<AnalyticsPage />} />
+              <Route path="/staff" element={<StaffPage />} />
               <Route path="/settings" element={<SettingsPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/dashboard" replace />} />

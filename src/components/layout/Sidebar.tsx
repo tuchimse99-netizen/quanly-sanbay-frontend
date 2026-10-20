@@ -8,6 +8,7 @@ import {
   Settings,
   Ticket,
   Users,
+  UserRoundCog,
   ChevronRight,
 } from 'lucide-react'
 import { NavLink, useNavigate } from 'react-router-dom'
@@ -23,12 +24,13 @@ const navigation = [
   { name: { en: 'Tickets & Check-in', vi: 'Vé & Check-in' }, href: '/tickets', icon: Ticket, roles: ['Administrator', 'Nhân viên'], badgeKey: 'tickets' },
   { name: { en: 'Passengers', vi: 'Hành khách' }, href: '/passengers', icon: Users, roles: ['Administrator', 'Nhân viên'], badgeKey: 'passengers' },
   { name: { en: 'Analytics', vi: 'Thống kê' }, href: '/analytics', icon: BarChart3, roles: ['Administrator'], badgeKey: null },
+  { name: { en: 'Personnel', vi: 'Nhân sự' }, href: '/staff', icon: UserRoundCog, roles: ['Administrator'], badgeKey: null },
   { name: { en: 'Announcements & Dispatch', vi: 'Thông báo & Điều phối' }, href: '/messages', icon: MessageSquare, roles: ['Administrator', 'Nhân viên'], badgeKey: null },
   { name: { en: 'Settings', vi: 'Cài đặt' }, href: '/settings', icon: Settings, roles: ['Administrator'], badgeKey: null },
 ]
 
 export function Sidebar() {
-  const { language, addToast } = useAppStore()
+  const { language, addToast, mobileMenuOpen, setMobileMenuOpen } = useAppStore()
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
   const [counts, setCounts] = useState<{ flights?: number; tickets?: number; passengers?: number }>({})
@@ -93,7 +95,18 @@ export function Sidebar() {
   }
 
   return (
-    <aside className="flex h-full w-64 shrink-0 flex-col border-r border-slate-200 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 select-none shadow-sm transition-colors duration-200">
+    <>
+    {mobileMenuOpen && (
+      <button
+        type="button"
+        aria-label={language === 'vi' ? 'Đóng menu' : 'Close menu'}
+        onClick={() => setMobileMenuOpen(false)}
+        className="fixed inset-0 z-40 bg-slate-950/40 md:hidden"
+      />
+    )}
+    <aside className={`fixed inset-y-0 left-0 z-50 flex h-full w-64 shrink-0 flex-col border-r border-slate-200 bg-white text-slate-700 shadow-sm transition-all duration-200 md:relative md:inset-auto md:z-auto md:translate-x-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 select-none ${
+      mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+    }`}>
       {/* Brand Header */}
       <div className="flex h-16 items-center justify-between border-b border-slate-100 px-5 dark:border-slate-800/80">
         <div className="flex items-center gap-3">
@@ -134,6 +147,7 @@ export function Sidebar() {
                 <NavLink
                   key={item.href}
                   to={item.href}
+                  onClick={() => setMobileMenuOpen(false)}
                   className={({ isActive }) =>
                     `group relative flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-150 ${
                       isActive
@@ -188,5 +202,6 @@ export function Sidebar() {
         </button>
       </div>
     </aside>
+    </>
   )
 }

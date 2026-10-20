@@ -29,6 +29,7 @@ CREATE TABLE `taikhoan` (
   `fullname` varchar(100) NOT NULL,
   `email` varchar(100) DEFAULT NULL,
   `role` enum('admin','staff') DEFAULT 'staff',
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `username` (`username`)
@@ -158,16 +159,22 @@ INSERT INTO `ve_maybay` (`id`, `ma_ve`, `ma_chuyenbay`, `ma_hk`, `so_ghe`, `gia_
 --
 CREATE TABLE `nhan_su` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
-  `ma_nhanvien` varchar(50) NOT NULL,
+  `ma_nv` varchar(20) NOT NULL,
   `ho_ten` varchar(100) NOT NULL,
-  `chuc_vu` varchar(100) NOT NULL,
-  `sdt` varchar(20) DEFAULT NULL,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+  `chuc_vu` varchar(50) NOT NULL,
+  `ca_truc` varchar(50) NOT NULL,
+  `so_dien_thoai` varchar(20) DEFAULT NULL,
+  `trang_thai` enum('Active','Inactive') NOT NULL DEFAULT 'Active',
+  `taikhoan_id` int(11) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_nhan_su_ma_nv` (`ma_nv`),
+  UNIQUE KEY `uq_nhan_su_taikhoan` (`taikhoan_id`),
+  CONSTRAINT `fk_nhan_su_taikhoan` FOREIGN KEY (`taikhoan_id`) REFERENCES `taikhoan` (`id`) ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO `nhan_su` (`id`, `ma_nhanvien`, `ho_ten`, `chuc_vu`, `sdt`) VALUES
-(1, 'NV01', 'Nguyễn Tuấn Tú', 'Quản trị viên hệ thống', '0999999999'),
-(2, 'NV02', 'Lê Thị Hoa', 'Nhân viên kiểm soát vé', '0977777777');
+INSERT INTO `nhan_su` (`id`, `ma_nv`, `ho_ten`, `chuc_vu`, `ca_truc`, `so_dien_thoai`) VALUES
+(1, 'NV01', 'Nguyễn Tuấn Tú', 'Quản trị viên hệ thống', 'Ca Sáng (06:00 - 14:00)', '0999999999'),
+(2, 'NV02', 'Lê Thị Hoa', 'Nhân viên kiểm soát vé', 'Ca Chiều (14:00 - 22:00)', '0977777777');
 
 -- --------------------------------------------------------
 

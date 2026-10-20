@@ -11,12 +11,13 @@ const titles: Record<string, { en: string; vi: string }> = {
   '/tickets': { en: 'Tickets & Check-in', vi: 'Vé & Check-in' },
   '/passengers': { en: 'Passengers', vi: 'Hành khách' },
   '/analytics': { en: 'Analytics', vi: 'Thống kê' },
+  '/staff': { en: 'Personnel', vi: 'Nhân sự' },
   '/messages': { en: 'Announcements & Dispatch', vi: 'Thông báo & Điều phối' },
   '/settings': { en: 'Settings', vi: 'Cài đặt' },
 }
 
 export function Header() {
-  const { theme, toggleTheme, language, toggleLanguage, setMobileMenuOpen } = useAppStore()
+  const { theme, toggleTheme, language, toggleLanguage, mobileMenuOpen, setMobileMenuOpen } = useAppStore()
   const { user } = useAuth()
   const location = useLocation()
   const userName = user?.full_name || user?.username || ''
@@ -67,7 +68,10 @@ export function Header() {
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur-md md:px-6 dark:border-slate-800 dark:bg-slate-950/90">
       <div className="flex items-center gap-6">
         <button 
+          type="button"
           onClick={() => setMobileMenuOpen(true)} 
+          aria-label={language === 'vi' ? 'Mở menu' : 'Open menu'}
+          aria-expanded={mobileMenuOpen}
           className="rounded-xl p-2 text-slate-600 hover:bg-slate-100 md:hidden dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
         >
           <Menu size={20} />
