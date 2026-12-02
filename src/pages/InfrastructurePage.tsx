@@ -11,7 +11,7 @@ import { SearchInput } from '../components/common/SearchInput'
 import { useAppStore } from '../store/useAppStore'
 import { api } from '../lib/api'
 import type { Gate, GateStatus, Runway } from '../types'
-import { useAuth } from '../auth/AuthProvider'
+import { hasRequiredRole, useAuth } from '../auth/AuthProvider'
 
 type GateForm = Pick<Gate, 'ma_cong' | 'ten_cong' | 'trang_thai'>
 type RunwayForm = Pick<Runway, 'ma_duong_bang' | 'ten_duong_bang' | 'trang_thai'>
@@ -38,7 +38,7 @@ export function InfrastructurePage() {
   const language = useAppStore((state) => state.language)
   const isEnglish = language === 'en'
   const { user } = useAuth()
-  const canManageInfrastructure = user?.role === 'Administrator'
+  const canManageInfrastructure = hasRequiredRole(user?.role, 'Administrator')
   const [gates, setGates] = useState<Gate[]>([])
   const [runways, setRunways] = useState<Runway[]>([])
   const [section, setSection] = useState<Section>('gates')

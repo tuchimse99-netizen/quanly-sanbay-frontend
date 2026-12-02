@@ -76,12 +76,60 @@ INSERT INTO `duong_bang` (`id`, `ma_duong_bang`, `ten_duong_bang`, `trang_thai`)
 -- --------------------------------------------------------
 
 --
+-- 2.2. Quản lý máy bay (`may_bay`)
+--
+CREATE TABLE `may_bay` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `ma_dang_ky` varchar(20) NOT NULL,
+  `so_serial` varchar(40) DEFAULT NULL,
+  `hang_san_xuat` varchar(80) NOT NULL,
+  `dong_may_bay` varchar(80) NOT NULL,
+  `hang_hang_khong` varchar(100) NOT NULL,
+  `so_ghe` smallint(5) unsigned NOT NULL,
+  `nam_san_xuat` year DEFAULT NULL,
+  `trang_thai` enum('San sang','Bao tri','Ngung khai thac','Da thanh ly') NOT NULL DEFAULT 'San sang',
+  `ghi_chu` varchar(1000) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_may_bay_ma_dang_ky` (`ma_dang_ky`),
+  UNIQUE KEY `uq_may_bay_so_serial` (`so_serial`),
+  KEY `idx_may_bay_trang_thai` (`trang_thai`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+-- --------------------------------------------------------
+
+-- 2.3. Danh mục hãng hàng không
+--
+CREATE TABLE `hang_hang_khong` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `ma_hang` varchar(20) NOT NULL,
+  `ten_hang` varchar(100) NOT NULL,
+  `logo` mediumtext DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_hang_hang_khong_ma_hang` (`ma_hang`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `hang_hang_khong` (`ma_hang`, `ten_hang`, `logo`) VALUES
+('VN', 'Vietnam Airlines', NULL),
+('9G', 'Sun PhuQuoc Airways', NULL),
+('VJ', 'Vietjet Air', NULL),
+('QH', 'Bamboo Airways', NULL),
+('VU', 'Vietravel Airlines', NULL);
+
+-- --------------------------------------------------------
+
+--
 -- 3. Cấu trúc bảng cho module Quản lý Chuyến bay (`chuyenbay`)
 --
 CREATE TABLE `chuyenbay` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `ma_chuyenbay` varchar(50) NOT NULL,
+  `ma_hang` varchar(20) DEFAULT NULL,
   `hang_hang_khong` varchar(100) NOT NULL,
+  `may_bay_id` int(11) DEFAULT NULL,
   `diem_di` varchar(100) NOT NULL,
   `diem_den` varchar(100) NOT NULL,
   `gio_khoihanh` datetime NOT NULL,
@@ -91,14 +139,18 @@ CREATE TABLE `chuyenbay` (
   `trang_thai` varchar(50) DEFAULT 'Dung gio',
   PRIMARY KEY (`id`),
   UNIQUE KEY `ma_chuyenbay` (`ma_chuyenbay`),
+  KEY `idx_chuyenbay_ma_hang` (`ma_hang`),
+  KEY `idx_chuyenbay_may_bay_thoi_gian` (`may_bay_id`,`gio_khoihanh`,`gio_hacanh`),
   KEY `idx_chuyenbay_ma_duong_bang` (`ma_duong_bang`),
+  CONSTRAINT `fk_chuyenbay_may_bay` FOREIGN KEY (`may_bay_id`) REFERENCES `may_bay` (`id`) ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT `fk_chuyenbay_hang_hang_khong` FOREIGN KEY (`ma_hang`) REFERENCES `hang_hang_khong` (`ma_hang`) ON UPDATE CASCADE ON DELETE RESTRICT,
   CONSTRAINT `fk_chuyenbay_duong_bang` FOREIGN KEY (`ma_duong_bang`) REFERENCES `duong_bang` (`ma_duong_bang`) ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO `chuyenbay` (`id`, `ma_chuyenbay`, `hang_hang_khong`, `diem_di`, `diem_den`, `gio_khoihanh`, `gio_hacanh`, `ma_cong`, `ma_duong_bang`, `trang_thai`) VALUES
-(1, 'VN123', 'Vietnam Airlines', 'Hà Nội (HAN)', 'TP.HCM (SGN)', '2026-10-15 08:00:00', '2026-10-15 10:15:00', 'G01', '01', 'Dung gio'),
-(2, 'VJ456', 'VietJet Air', 'Hà Nội (HAN)', 'Đà Nẵng (DAD)', '2026-10-15 09:30:00', '2026-10-15 10:50:00', 'G02', '02', 'Hoan'),
-(3, 'QH789', 'Bamboo Airways', 'Hà Nội (HAN)', 'Phú Quốc (PQC)', '2026-10-15 12:00:00', '2026-10-15 14:10:00', 'G04', '01', 'Dung gio');
+INSERT INTO `chuyenbay` (`id`, `ma_chuyenbay`, `ma_hang`, `hang_hang_khong`, `may_bay_id`, `diem_di`, `diem_den`, `gio_khoihanh`, `gio_hacanh`, `ma_cong`, `ma_duong_bang`, `trang_thai`) VALUES
+(1, 'VN123', 'VN', 'Vietnam Airlines', NULL, 'Hà Nội (HAN)', 'TP.HCM (SGN)', '2026-10-15 08:00:00', '2026-10-15 10:15:00', 'G01', '01', 'Dung gio'),
+(2, 'VJ456', 'VJ', 'VietJet Air', NULL, 'Hà Nội (HAN)', 'Đà Nẵng (DAD)', '2026-10-15 09:30:00', '2026-10-15 10:50:00', 'G02', '02', 'Hoan'),
+(3, 'QH789', 'QH', 'Bamboo Airways', NULL, 'Hà Nội (HAN)', 'Phú Quốc (PQC)', '2026-10-15 12:00:00', '2026-10-15 14:10:00', 'G04', '01', 'Dung gio');
 
 -- --------------------------------------------------------
 
@@ -113,7 +165,11 @@ CREATE TABLE `hanhkhach` (
   `quoc_tich` varchar(80) DEFAULT NULL,
   `so_dien_thoai` varchar(20) DEFAULT NULL,
   `email` varchar(100) DEFAULT NULL,
+  `ngay_sinh` date DEFAULT NULL,
+  `gioi_tinh` enum('Nam','Nu','Khac') DEFAULT NULL,
+  `loai_giay_to` enum('CCCD','Passport') DEFAULT NULL,
   `trang_thai` enum('Active','Inactive') NOT NULL DEFAULT 'Active',
+  `anh_chan_dung` mediumtext DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `ma_hk` (`ma_hk`),
   UNIQUE KEY `cccd_passport` (`cccd_passport`)
@@ -133,6 +189,7 @@ CREATE TABLE `ve_maybay` (
   `ma_ve` varchar(20) NOT NULL,
   `ma_chuyenbay` varchar(50) NOT NULL,
   `ma_hk` varchar(20) NOT NULL,
+  `hang_ve` enum('Pho thong','Pho thong dac biet','Thuong gia') NOT NULL DEFAULT 'Pho thong',
   `so_ghe` varchar(10) NOT NULL,
   `gia_ve` decimal(12,2) NOT NULL,
   `ma_dat_cho` varchar(10) NOT NULL,
@@ -141,11 +198,84 @@ CREATE TABLE `ve_maybay` (
   `gio_checkin` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `ma_ve` (`ma_ve`),
-  UNIQUE KEY `ma_dat_cho` (`ma_dat_cho`),
+  KEY `idx_ve_maybay_ma_dat_cho` (`ma_dat_cho`),
   KEY `idx_ve_maybay_ma_hk` (`ma_hk`),
   KEY `idx_ve_maybay_ma_chuyenbay` (`ma_chuyenbay`),
   CONSTRAINT `fk_ve_maybay_hanhkhach` FOREIGN KEY (`ma_hk`) REFERENCES `hanhkhach` (`ma_hk`) ON UPDATE CASCADE ON DELETE RESTRICT,
   CONSTRAINT `fk_ve_maybay_chuyenbay` FOREIGN KEY (`ma_chuyenbay`) REFERENCES `chuyenbay` (`ma_chuyenbay`) ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+--
+-- Quản lý hành lý, mỗi kiện liên kết trực tiếp với một vé
+--
+CREATE TABLE `hanh_ly` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `ma_hanh_ly` varchar(20) NOT NULL,
+  `ve_maybay_id` int(11) NOT NULL,
+  `loai` enum('Ky gui','Xach tay') NOT NULL,
+  `trong_luong` decimal(6,2) NOT NULL,
+  `trang_thai` enum('Chua tiep nhan','Da tiep nhan','Da len may bay','Da giao khach','That lac') NOT NULL DEFAULT 'Chua tiep nhan',
+  `ghi_chu` varchar(500) DEFAULT NULL,
+  `ngay_tao` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `ngay_cap_nhat` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_hanh_ly_ma` (`ma_hanh_ly`),
+  KEY `idx_hanh_ly_ticket` (`ve_maybay_id`),
+  KEY `idx_hanh_ly_status` (`trang_thai`),
+  CONSTRAINT `fk_hanh_ly_ticket` FOREIGN KEY (`ve_maybay_id`) REFERENCES `ve_maybay` (`id`) ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+--
+-- 5.1. Ghi nhận thanh toán và trạng thái chờ nhân viên xác nhận (`thanh_toan`)
+--
+CREATE TABLE `thanh_toan` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `ve_maybay_id` int(11) NOT NULL,
+  `phuong_thuc` enum('Tien mat','Chuyen khoan QR') NOT NULL,
+  `so_tien` decimal(12,2) NOT NULL,
+  `trang_thai` enum('Cho xac nhan','Da thanh toan') NOT NULL DEFAULT 'Cho xac nhan',
+  `nguon_xac_nhan` enum('Nhan vien','Mo phong') DEFAULT NULL,
+  `ngay_thanh_toan` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_thanh_toan_ve_maybay` (`ve_maybay_id`),
+  CONSTRAINT `fk_thanh_toan_ve_maybay` FOREIGN KEY (`ve_maybay_id`) REFERENCES `ve_maybay` (`id`) ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+--
+-- 5.2. Yêu cầu đặt vé công khai, chờ nhân viên xác nhận
+--
+CREATE TABLE `yeu_cau_dat_ve` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `ma_yeu_cau` varchar(20) NOT NULL,
+  `ma_nhom_yeu_cau` varchar(20) DEFAULT NULL,
+  `ma_chuyenbay` varchar(50) NOT NULL,
+  `ho_ten` varchar(100) NOT NULL,
+  `cccd_passport` varchar(30) NOT NULL,
+  `quoc_tich` varchar(80) NOT NULL DEFAULT 'Việt Nam',
+  `so_dien_thoai` varchar(20) DEFAULT NULL,
+  `email` varchar(100) DEFAULT NULL,
+  `hang_ve` enum('Pho thong','Pho thong dac biet','Thuong gia') NOT NULL DEFAULT 'Pho thong',
+  `ghe_uu_tien` varchar(10) DEFAULT NULL,
+  `ngay_sinh` date DEFAULT NULL,
+  `gioi_tinh` enum('Nam','Nu','Khac') DEFAULT NULL,
+  `loai_giay_to` enum('CCCD','Passport') DEFAULT NULL,
+  `phuong_thuc_thanh_toan` enum('Tien mat','Chuyen khoan QR') NOT NULL DEFAULT 'Tien mat',
+  `trang_thai_thanh_toan` enum('Chua thanh toan','Cho xac nhan','Da thanh toan') NOT NULL DEFAULT 'Chua thanh toan',
+  `noi_dung_chuyen_khoan` varchar(40) DEFAULT NULL,
+  `nguon_xac_nhan_thanh_toan` enum('Nhan vien','Mo phong') DEFAULT NULL,
+  `trang_thai` enum('Cho xac nhan','Da xac nhan','Tu choi') NOT NULL DEFAULT 'Cho xac nhan',
+  `ve_maybay_id` int(11) DEFAULT NULL,
+  `ngay_tao` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `ngay_cap_nhat` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_yeu_cau_dat_ve_ma` (`ma_yeu_cau`),
+  UNIQUE KEY `uq_yeu_cau_dat_ve_ticket` (`ve_maybay_id`),
+  KEY `idx_yeu_cau_dat_ve_status_date` (`trang_thai`, `ngay_tao`),
+  KEY `idx_yeu_cau_dat_ve_flight` (`ma_chuyenbay`),
+  KEY `idx_yeu_cau_dat_ve_group` (`ma_nhom_yeu_cau`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `ve_maybay` (`id`, `ma_ve`, `ma_chuyenbay`, `ma_hk`, `so_ghe`, `gia_ve`, `ma_dat_cho`, `ngay_dat`, `trang_thai`, `gio_checkin`) VALUES
@@ -166,6 +296,7 @@ CREATE TABLE `nhan_su` (
   `so_dien_thoai` varchar(20) DEFAULT NULL,
   `trang_thai` enum('Active','Inactive') NOT NULL DEFAULT 'Active',
   `taikhoan_id` int(11) DEFAULT NULL,
+  `anh_the` mediumtext DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_nhan_su_ma_nv` (`ma_nv`),
   UNIQUE KEY `uq_nhan_su_taikhoan` (`taikhoan_id`),

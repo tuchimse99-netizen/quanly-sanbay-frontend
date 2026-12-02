@@ -1,18 +1,26 @@
-import { AlertCircle, Loader2, Pencil, Plane, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { AlertCircle, LayoutGrid, Loader2, Pencil, Plane, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { PageHeader } from '../components/common/PageHeader'
 import { Button } from '../components/common/Button'
+import { ImagePlaceholder } from '../components/common/ImagePlaceholder'
 import { SearchInput } from '../components/common/SearchInput'
 import { Modal } from '../components/common/Modal'
+import { SeatMap } from '../components/common/SeatMap'
+import type { SeatReservation } from '../components/common/SeatMap'
 import { EmptyState } from '../components/common/EmptyState'
 import axios from 'axios'
 import { api } from '../lib/api'
-import type { Flight, FlightStatus, Gate, Runway } from '../types'
+import { airlineLogoSource, findAirline, findAirlineByName } from '../lib/airlineBranding'
+import { flightStatusLabel } from '../lib/flightStatus'
+import { getProfileImage, loadProfileImages } from '../lib/profileImages'
+import { airportLabel, airportValue, domesticAirports, normalizeAirportValue } from '../lib/vietnamAirports'
+import { effectiveSeatCapacity } from '../lib/seatConfiguration'
+import type { Aircraft, AircraftStatus, Airline, Flight, FlightScheduleStatus, FlightStatus, Gate, Runway } from '../types'
 import { useAppStore } from '../store/useAppStore'
-import { useAuth } from '../auth/AuthProvider'
+import { hasRequiredRole, useAuth } from '../auth/AuthProvider'
 
-type FlightForm = Omit<Flight, 'id' | 'ma_cong' | 'ma_duong_bang'> & { ma_cong: string; ma_duong_bang: string }
+type FlightForm = Omit<Flight, 'id' | 'hang_hang_khong' | 'ma_cong' | 'ma_duong_bang' | 'may_bay_id' | 'trang_thai'> & { ma_hang: string; may_bay_id: string; ma_cong: string; ma_duong_bang: string; trang_thai: FlightScheduleStatus }
 type FlightResponse = {
   status: 'success' | 'error'
   data?: Flight[]
@@ -22,19 +30,36 @@ type MutationResponse = {
   status: 'success' | 'error'
   message?: string
 }
+type TicketResponse = {
+  status: 'success' | 'error'
+  data?: SeatReservation[]
+  message?: string
+}
 type GateOptionsResponse = {
   status: 'success' | 'error'
   data?: { gates: Gate[]; runways: Runway[] }
   message?: string
 }
+type AircraftOptionsResponse = {
+  status: 'success' | 'error'
+  data?: { aircraft: Aircraft[] }
+  message?: string
+}
+type AirlineResponse = {
+  status: 'success' | 'error'
+  data?: Airline[]
+  message?: string
+}
+type AssignmentFilter = 'All' | 'Incomplete' | 'Complete'
 
 const blankFlight: FlightForm = {
   ma_chuyenbay: '',
-  hang_hang_khong: '',
+  ma_hang: '',
   diem_di: '',
   diem_den: '',
   gio_khoihanh: '',
   gio_hacanh: '',
+  may_bay_id: '',
   ma_cong: '',
   ma_duong_bang: '',
   trang_thai: 'Dung gio',
@@ -56,28 +81,66 @@ function toSqlDateTime(value: string): string {
   return `${value.slice(0, 16).replace('T', ' ')}:00`
 }
 
+function aircraftStatusLabel(status: AircraftStatus, isEnglish: boolean): string {
+  const labels: Record<AircraftStatus, { vi: string; en: string }> = {
+    'San sang': { vi: 'Sẵn sàng', en: 'Available' },
+    'Dang bay': { vi: 'Đang bay', en: 'In flight' },
+    'Bao tri': { vi: 'Đang bảo dưỡng', en: 'Under maintenance' },
+    'Ngung khai thac': { vi: 'Ngừng khai thác', en: 'Grounded' },
+    'Da thanh ly': { vi: 'Đã thanh lý', en: 'Retired' },
+  }
+  return labels[status][isEnglish ? 'en' : 'vi']
+}
+
 export function FlightsPage() {
   const addToast = useAppStore((state) => state.addToast)
   const language = useAppStore((state) => state.language)
   const isEnglish = language === 'en'
   const { user } = useAuth()
-  const canManageFlights = user?.role === 'Administrator'
+  const canManageFlights = hasRequiredRole(user?.role, 'Administrator')
   const [flights, setFlights] = useState<Flight[]>([])
   const [gates, setGates] = useState<Gate[]>([])
   const [runways, setRunways] = useState<Runway[]>([])
+  const [aircraft, setAircraft] = useState<Aircraft[]>([])
+  const [airlines, setAirlines] = useState<Airline[]>([])
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'All' | FlightStatus>('All')
+  const [assignmentFilter, setAssignmentFilter] = useState<AssignmentFilter>('All')
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<FlightForm>(blankFlight)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [gateLoadError, setGateLoadError] = useState('')
+  const [aircraftLoadError, setAircraftLoadError] = useState('')
+  const [airlineLoadError, setAirlineLoadError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [deletingId, setDeletingId] = useState<number | null>(null)
+  const [seatMapFlight, setSeatMapFlight] = useState<Flight | null>(null)
+  const [seatMapReservations, setSeatMapReservations] = useState<SeatReservation[]>([])
+  const [isSeatMapLoading, setIsSeatMapLoading] = useState(false)
+  const [seatMapError, setSeatMapError] = useState('')
 
-  const loadFlights = async (): Promise<boolean> => {
-    setIsLoading(true)
+  const loadSeatMap = async (flight: Flight) => {
+    setSeatMapFlight(flight)
+    setIsSeatMapLoading(true)
+    setSeatMapError('')
+    try {
+      const { data } = await api.get<TicketResponse>('/ticket_api.php', { params: { seat_map: flight.ma_chuyenbay } })
+      if (data.status !== 'success' || !Array.isArray(data.data)) {
+        throw new Error(data.message || 'API không trả về danh sách vé hợp lệ.')
+      }
+      setSeatMapReservations(data.data)
+    } catch (error) {
+      setSeatMapReservations([])
+      setSeatMapError(getErrorMessage(error))
+    } finally {
+      setIsSeatMapLoading(false)
+    }
+  }
+
+  const loadFlights = async (showLoading = true): Promise<boolean> => {
+    if (showLoading) setIsLoading(true)
     setLoadError('')
 
     try {
@@ -92,7 +155,7 @@ export function FlightsPage() {
       setLoadError(message)
       return false
     } finally {
-      setIsLoading(false)
+      if (showLoading) setIsLoading(false)
     }
   }
 
@@ -110,9 +173,48 @@ export function FlightsPage() {
     }
   }
 
+  const loadAircraft = async () => {
+    setAircraftLoadError('')
+    try {
+      const { data } = await api.get<AircraftOptionsResponse>('/aircraft_api.php')
+      if (data.status !== 'success' || !data.data || !Array.isArray(data.data.aircraft)) {
+        throw new Error(data.message || 'API không trả về danh sách máy bay hợp lệ.')
+      }
+      setAircraft(data.data.aircraft)
+    } catch (error) {
+      setAircraftLoadError(`Không tải được danh sách máy bay: ${getErrorMessage(error)}`)
+    }
+  }
+
+  const loadAirlines = async () => {
+    setAirlineLoadError('')
+    try {
+      const { data } = await api.get<AirlineResponse>('/airline_api.php')
+      if (data.status !== 'success' || !Array.isArray(data.data)) {
+        throw new Error(data.message || 'API không trả về danh sách hãng hợp lệ.')
+      }
+      let localImages = new Map<string, string | null>()
+      try {
+        localImages = await loadProfileImages('airline')
+      } catch (error) {
+        addToast(`${isEnglish ? 'Unable to read locally saved airline logos' : 'Không thể đọc logo hãng đã lưu trên trình duyệt'}: ${getErrorMessage(error)}`, 'error')
+      }
+      setAirlines(data.data.map((airline) => ({
+        ...airline,
+        logo: getProfileImage(localImages, [`id:${airline.id}`, `code:${airline.ma_hang.trim().toUpperCase()}`], airline.logo),
+      })))
+    } catch (error) {
+      setAirlineLoadError(`Không tải được danh sách hãng hàng không: ${getErrorMessage(error)}`)
+    }
+  }
+
   useEffect(() => {
     void loadFlights()
     void loadGates()
+    void loadAircraft()
+    void loadAirlines()
+    const refreshTimer = window.setInterval(() => void loadFlights(false), 60_000)
+    return () => window.clearInterval(refreshTimer)
   }, [])
 
   const filteredFlights = useMemo(() => {
@@ -123,12 +225,31 @@ export function FlightsPage() {
         flight.hang_hang_khong,
         flight.diem_di,
         flight.diem_den,
+        flight.ma_dang_ky ?? '',
+        flight.dong_may_bay ?? '',
         flight.ma_cong ?? '',
         flight.ma_duong_bang ?? '',
       ].some((value) => value.toLocaleLowerCase().includes(normalizedSearch))
-      return matchesSearch && (statusFilter === 'All' || flight.trang_thai === statusFilter)
+      const needsAssignment = !flight.ma_dang_ky || !flight.ma_cong || !flight.ma_duong_bang
+      const matchesAssignment = assignmentFilter === 'All'
+        || (assignmentFilter === 'Incomplete' ? needsAssignment : !needsAssignment)
+      return matchesSearch
+        && (statusFilter === 'All' || flight.trang_thai === statusFilter)
+        && matchesAssignment
     })
-  }, [flights, search, statusFilter])
+  }, [assignmentFilter, flights, search, statusFilter])
+
+  const upcomingFlights = useMemo(
+    () => flights.filter((flight) => flight.trang_thai !== 'Huy'
+      && new Date(flight.gio_khoihanh.replace(' ', 'T')).getTime() > Date.now()),
+    [flights],
+  )
+  const incompleteUpcomingFlights = upcomingFlights.filter(
+    (flight) => !flight.ma_dang_ky || !flight.ma_cong || !flight.ma_duong_bang,
+  ).length
+
+  const selectedAirline = findAirline(airlines, editing.ma_hang)
+  const isKnownAirport = (value: string) => domesticAirports.some((airport) => airportValue(airport) === value)
 
   const openAddModal = () => {
     setEditing({ ...blankFlight })
@@ -139,14 +260,15 @@ export function FlightsPage() {
   const openEditModal = (flight: Flight) => {
     setEditing({
       ma_chuyenbay: flight.ma_chuyenbay,
-      hang_hang_khong: flight.hang_hang_khong,
-      diem_di: flight.diem_di,
-      diem_den: flight.diem_den,
+      ma_hang: flight.ma_hang ?? '',
+      diem_di: normalizeAirportValue(flight.diem_di),
+      diem_den: normalizeAirportValue(flight.diem_den),
       gio_khoihanh: toDateTimeInput(flight.gio_khoihanh),
       gio_hacanh: toDateTimeInput(flight.gio_hacanh),
+      may_bay_id: flight.may_bay_id ? String(flight.may_bay_id) : '',
       ma_cong: flight.ma_cong ?? '',
       ma_duong_bang: flight.ma_duong_bang ?? '',
-      trang_thai: flight.trang_thai,
+      trang_thai: flight.trang_thai_lich ?? (flight.trang_thai === 'Hoan' || flight.trang_thai === 'Huy' ? flight.trang_thai : 'Dung gio'),
     })
     setEditingId(flight.id)
     setModalOpen(true)
@@ -160,6 +282,10 @@ export function FlightsPage() {
       addToast(isEnglish ? 'Arrival time must be after departure time.' : 'Giờ hạ cánh phải sau giờ khởi hành.', 'error')
       return
     }
+    if (editing.diem_di === editing.diem_den) {
+      addToast(isEnglish ? 'Origin and destination must be different airports.' : 'Điểm đi và điểm đến phải là hai sân bay khác nhau.', 'error')
+      return
+    }
 
     setIsSaving(true)
     try {
@@ -168,11 +294,12 @@ export function FlightsPage() {
         ...(editingId === null ? {} : { id: editingId }),
         ...editing,
         ma_chuyenbay: editing.ma_chuyenbay.trim(),
-        hang_hang_khong: editing.hang_hang_khong.trim(),
+        ma_hang: editing.ma_hang,
         diem_di: editing.diem_di.trim(),
         diem_den: editing.diem_den.trim(),
         gio_khoihanh: toSqlDateTime(editing.gio_khoihanh),
         gio_hacanh: toSqlDateTime(editing.gio_hacanh),
+        may_bay_id: editing.may_bay_id ? Number(editing.may_bay_id) : null,
         ma_cong: editing.ma_cong.trim() || null,
         ma_duong_bang: editing.ma_duong_bang.trim() || null,
       }
@@ -194,7 +321,9 @@ export function FlightsPage() {
   }
 
   const handleDelete = async (id: number) => {
-    if (deletingId !== null || !window.confirm(isEnglish ? 'Are you sure you want to delete this flight?' : 'Bạn có chắc chắn muốn xóa chuyến bay này?')) return
+    if (deletingId !== null || !window.confirm(isEnglish
+      ? 'Delete this flight only if it has no tickets. If tickets are linked, keep their history and change the flight status to Cancelled instead.'
+      : 'Chỉ xóa chuyến bay khi không có vé liên kết. Nếu đã có vé, hãy giữ lịch sử và chuyển trạng thái chuyến bay sang Hủy.')) return
 
     setDeletingId(id)
     try {
@@ -218,7 +347,9 @@ export function FlightsPage() {
     <>
       <PageHeader
         title={isEnglish ? 'Flight Management' : 'Quản Lý Chuyến Bay'}
-        description={isEnglish ? `${flights.length} flights in the database.` : `Tổng số ${flights.length} chuyến bay trong cơ sở dữ liệu.`}
+        description={isEnglish
+          ? `${flights.length} flights. In-flight and arrived statuses are estimated from Vietnam local schedule times.`
+          : `${flights.length} chuyến bay. Trạng thái đang bay/đã đến được ước tính theo lịch giờ Việt Nam.`}
         actions={
           canManageFlights
             ? <Button icon={<Plus size={17} />} onClick={openAddModal}>{isEnglish ? 'Add flight' : 'Thêm chuyến bay'}</Button>
@@ -228,9 +359,33 @@ export function FlightsPage() {
 
       {!canManageFlights && (
         <p className="mb-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-300">
-          {isEnglish ? 'Staff mode: flight schedules are view-only. The airport owner manages schedule creation and changes.' : 'Chế độ nhân viên: chỉ xem lịch chuyến bay. Việc lập và chỉnh sửa lịch do chủ sân bay quản lý.'}
+          {isEnglish ? 'Staff mode: flight schedules are view-only. Only the airport owner can edit or delete flights.' : 'Chế độ nhân viên: chỉ xem lịch chuyến bay. Chỉ chủ sân bay mới có thể sửa hoặc xóa chuyến bay.'}
         </p>
       )}
+
+      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-xs text-slate-500">{isEnglish ? 'Upcoming scheduled flights' : 'Chuyến bay sắp tới'}</p>
+          <p className="mt-1 text-2xl font-bold">{upcomingFlights.length}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setAssignmentFilter((current) => current === 'Incomplete' ? 'All' : 'Incomplete')}
+          aria-pressed={assignmentFilter === 'Incomplete'}
+          className={`rounded-xl border px-4 py-3 text-left transition-colors ${
+            assignmentFilter === 'Incomplete'
+              ? 'border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30'
+              : 'border-slate-200 bg-white hover:border-amber-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-amber-800'
+          }`}
+        >
+          <p className="text-xs text-slate-500">{isEnglish ? 'Upcoming flights missing resources' : 'Chuyến thiếu phân công'}</p>
+          <p className="mt-1 text-2xl font-bold">{incompleteUpcomingFlights}</p>
+        </button>
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-xs text-slate-500">{isEnglish ? 'Delayed flights' : 'Chuyến đang hoãn'}</p>
+          <p className="mt-1 text-2xl font-bold">{upcomingFlights.filter((flight) => flight.trang_thai === 'Hoan').length}</p>
+        </div>
+      </div>
 
       <div className="rounded-2xl border border-slate-200 bg-white shadow-soft dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 md:flex-row dark:border-slate-800">
@@ -247,9 +402,21 @@ export function FlightsPage() {
             className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
           >
             <option value="All">{isEnglish ? 'All statuses' : 'Tất cả trạng thái'}</option>
-            <option value="Dung gio">{isEnglish ? 'On time' : 'Đúng giờ'}</option>
+            <option value="Dung gio">{flightStatusLabel('Dung gio', isEnglish)}</option>
             <option value="Hoan">{isEnglish ? 'Delayed' : 'Hoãn'}</option>
+            <option value="Dang bay">{isEnglish ? 'In flight' : 'Đang bay'}</option>
+            <option value="Da den">{isEnglish ? 'Arrived' : 'Đã đến nơi'}</option>
             <option value="Huy">{isEnglish ? 'Cancelled' : 'Hủy'}</option>
+          </select>
+          <select
+            value={assignmentFilter}
+            onChange={(event) => setAssignmentFilter(event.target.value as AssignmentFilter)}
+            aria-label={isEnglish ? 'Filter by resource assignment' : 'Lọc theo phân công tài nguyên'}
+            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
+          >
+            <option value="All">{isEnglish ? 'All assignments' : 'Tất cả phân công'}</option>
+            <option value="Incomplete">{isEnglish ? 'Missing aircraft, gate, or runway' : 'Thiếu máy bay, cổng hoặc đường băng'}</option>
+            <option value="Complete">{isEnglish ? 'All resources assigned' : 'Đã đủ tài nguyên'}</option>
           </select>
           <Button
             type="button"
@@ -281,11 +448,13 @@ export function FlightsPage() {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] text-left text-sm">
+            <table className="w-full min-w-[1100px] text-left text-sm">
               <thead className="bg-slate-50 text-xs text-slate-500 dark:bg-slate-950/50">
                 <tr>
                   <th className="px-5 py-3">{isEnglish ? 'Flight number' : 'Mã chuyến bay'}</th>
                   <th className="px-5 py-3">{isEnglish ? 'Airline' : 'Hãng hàng không'}</th>
+                  <th className="px-5 py-3">{isEnglish ? 'Aircraft' : 'Máy bay'}</th>
+                  <th className="px-5 py-3">{isEnglish ? 'Seats' : 'Chỗ ngồi'}</th>
                   <th className="px-5 py-3">{isEnglish ? 'Route' : 'Hành trình'}</th>
                   <th className="px-5 py-3">{isEnglish ? 'Departure' : 'Khởi hành'}</th>
                   <th className="px-5 py-3">{isEnglish ? 'Arrival' : 'Hạ cánh'}</th>
@@ -296,7 +465,9 @@ export function FlightsPage() {
                 </tr>
               </thead>
               <tbody>
-                {filteredFlights.map((flight) => (
+                {filteredFlights.map((flight) => {
+                  const airline = findAirline(airlines, flight.ma_hang, flight.hang_hang_khong)
+                  return (
                   <tr key={flight.id} className="border-t border-slate-100 dark:border-slate-800">
                     <td className="px-5 py-3 font-medium">
                       <div className="flex items-center gap-2">
@@ -306,7 +477,33 @@ export function FlightsPage() {
                         <span>{flight.ma_chuyenbay}</span>
                       </div>
                     </td>
-                    <td className="px-5 py-3 font-semibold">{flight.hang_hang_khong}</td>
+                    <td className="px-5 py-3">
+                      <div className="flex items-center gap-2">
+                        <ImagePlaceholder
+                          src={airline ? airlineLogoSource(airline) : null}
+                          label={flight.hang_hang_khong}
+                          className="h-8 w-20 rounded-md border-slate-200 bg-white dark:bg-white"
+                        />
+                        <span className="font-semibold">{flight.hang_hang_khong}</span>
+                      </div>
+                    </td>
+                    <td className="px-5 py-3">
+                      {flight.ma_dang_ky
+                        ? <span title={flight.dong_may_bay ?? undefined} className="rounded bg-slate-100 px-2 py-1 font-mono text-xs dark:bg-slate-800">{flight.ma_dang_ky}</span>
+                        : <span className="text-xs text-slate-500">{isEnglish ? 'Unassigned' : 'Chưa phân máy bay'}</span>}
+                    </td>
+                    <td className="px-5 py-3">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        icon={<LayoutGrid size={15} />}
+                        onClick={() => void loadSeatMap(flight)}
+                        aria-label={`${isEnglish ? 'View seat map for flight' : 'Xem sơ đồ ghế chuyến'} ${flight.ma_chuyenbay}`}
+                      >
+                        {`${effectiveSeatCapacity(flight.so_ghe_may_bay)} ${isEnglish ? 'seats max' : 'chỗ tối đa'}`}
+                      </Button>
+                    </td>
                     <td className="px-5 py-3 text-slate-600 dark:text-slate-300">{flight.diem_di} → {flight.diem_den}</td>
                     <td className="px-5 py-3 text-xs">{flight.gio_khoihanh.replace('T', ' ')}</td>
                     <td className="px-5 py-3 text-xs">{flight.gio_hacanh.replace('T', ' ')}</td>
@@ -316,13 +513,15 @@ export function FlightsPage() {
                     <td className="px-5 py-3">
                       <span className="rounded bg-slate-100 px-2 py-1 font-mono text-xs dark:bg-slate-800">{flight.ma_duong_bang || (isEnglish ? 'Unassigned' : 'Chưa gán')}</span>
                     </td>
-                    <td className="px-5 py-3">
-                      <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                        flight.trang_thai === 'Dung gio' ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400' :
+                    <td className="whitespace-nowrap px-5 py-3">
+                      <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${
+                        flight.trang_thai === 'Dung gio' ? 'bg-sky-50 text-sky-600 dark:bg-sky-500/20 dark:text-sky-400' :
                         flight.trang_thai === 'Hoan' ? 'bg-amber-50 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400' :
-                        'bg-rose-50 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400'
+                        flight.trang_thai === 'Huy' ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400' :
+                        flight.trang_thai === 'Da den' ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400' :
+                        'bg-sky-50 text-sky-600 dark:bg-sky-500/20 dark:text-sky-400'
                       }`}>
-                        {flight.trang_thai === 'Dung gio' ? (isEnglish ? 'On time' : 'Đúng giờ') : flight.trang_thai === 'Hoan' ? (isEnglish ? 'Delayed' : 'Hoãn') : (isEnglish ? 'Cancelled' : 'Hủy')}
+                        {flightStatusLabel(flight.trang_thai, isEnglish)}
                       </span>
                     </td>
                     {canManageFlights && (
@@ -349,12 +548,64 @@ export function FlightsPage() {
                       </td>
                     )}
                   </tr>
-                ))}
+                  )
+                })}
               </tbody>
             </table>
           </div>
         )}
       </div>
+
+      <Modal
+        open={seatMapFlight !== null}
+        onClose={() => setSeatMapFlight(null)}
+        title={seatMapFlight
+          ? `${isEnglish ? 'Seat map' : 'Sơ đồ chỗ ngồi'} · ${seatMapFlight.ma_chuyenbay}`
+          : (isEnglish ? 'Seat map' : 'Sơ đồ chỗ ngồi')}
+        description={seatMapFlight
+          ? `${seatMapFlight.hang_hang_khong} · ${seatMapFlight.diem_di} → ${seatMapFlight.diem_den} · ${seatMapFlight.ma_dang_ky ?? (isEnglish ? 'Aircraft not assigned' : 'Chưa gán máy bay')}`
+          : undefined}
+        maxWidth="max-w-5xl"
+      >
+        {seatMapFlight && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800/60">
+              <div>
+                <p className="font-semibold">{seatMapFlight.ma_chuyenbay} · {seatMapFlight.diem_di} → {seatMapFlight.diem_den}</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {`${seatMapFlight.dong_may_bay ?? (isEnglish ? 'Capacity' : 'Sức chứa')} · ${effectiveSeatCapacity(seatMapFlight.so_ghe_may_bay)} ${isEnglish ? 'seats max' : 'chỗ tối đa'}`}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                icon={<RefreshCw size={14} />}
+                loading={isSeatMapLoading}
+                onClick={() => void loadSeatMap(seatMapFlight)}
+              >
+                {isEnglish ? 'Refresh seats' : 'Tải lại ghế'}
+              </Button>
+            </div>
+            {seatMapError && (
+              <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">
+                {isEnglish ? 'Could not load seat reservations:' : 'Không tải được thông tin đặt chỗ:'} {seatMapError}
+              </div>
+            )}
+            {isSeatMapLoading ? (
+              <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500" role="status">
+                <Loader2 size={18} className="animate-spin" />{isEnglish ? 'Loading seat map...' : 'Đang tải sơ đồ ghế...'}
+              </div>
+            ) : seatMapError ? null : (
+              <SeatMap
+                capacity={effectiveSeatCapacity(seatMapFlight.so_ghe_may_bay)}
+                reservations={seatMapReservations}
+                isEnglish={isEnglish}
+              />
+            )}
+          </div>
+        )}
+      </Modal>
 
       {canManageFlights && <Modal
         open={modalOpen}
@@ -372,17 +623,58 @@ export function FlightsPage() {
             </label>
             <label className="block text-sm font-medium">
               {isEnglish ? 'Airline' : 'Hãng hàng không'}
-              <input required maxLength={100} value={editing.hang_hang_khong} onChange={(event) => setEditing({ ...editing, hang_hang_khong: event.target.value })} placeholder={isEnglish ? 'e.g. Vietnam Airlines' : 'VD: Vietnam Airlines'} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800" />
+              <select
+                required
+                value={editing.ma_hang}
+                onChange={(event) => {
+                  const ma_hang = event.target.value
+                  const selectedAircraft = aircraft.find((item) => String(item.id) === editing.may_bay_id)
+                  const selectedAirline = findAirline(airlines, ma_hang)
+                  const aircraftAirline = selectedAircraft ? findAirlineByName(airlines, selectedAircraft.hang_hang_khong) : undefined
+                  setEditing({
+                    ...editing,
+                    ma_hang,
+                    ...(selectedAircraft && selectedAirline?.ma_hang !== aircraftAirline?.ma_hang ? { may_bay_id: '' } : {}),
+                  })
+                }}
+                disabled={airlines.length === 0}
+                className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800"
+              >
+                <option value="">{isEnglish ? 'Select an airline' : 'Chọn hãng hàng không'}</option>
+                {airlines.map((airline) => <option key={airline.id} value={airline.ma_hang}>{airline.ma_hang} · {airline.ten_hang}</option>)}
+              </select>
+              {selectedAirline && (
+                <span className="mt-2 inline-flex items-center gap-2 text-xs text-slate-500">
+                  <ImagePlaceholder src={airlineLogoSource(selectedAirline)} label={selectedAirline.ten_hang} className="h-8 w-20 rounded-md border-slate-200 bg-white dark:bg-white" />
+                  {selectedAirline.ten_hang}
+                </span>
+              )}
+              {airlineLoadError && <span className="mt-1 block text-xs text-rose-600">{airlineLoadError}</span>}
+              {!airlineLoadError && airlines.length === 0 && <span className="mt-1 block text-xs text-amber-600">{isEnglish ? 'Add an airline in the Airlines section before creating a flight.' : 'Hãy thêm hãng trong mục Hãng hàng không trước khi lập chuyến bay.'}</span>}
             </label>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm font-medium">
               {isEnglish ? 'Origin' : 'Điểm đi'}
-              <input required maxLength={100} value={editing.diem_di} onChange={(event) => setEditing({ ...editing, diem_di: event.target.value })} placeholder={isEnglish ? 'e.g. Hanoi (HAN)' : 'VD: Hà Nội (HAN)'} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800" />
+              <select required value={editing.diem_di} onChange={(event) => setEditing({ ...editing, diem_di: event.target.value })} className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 dark:border-slate-700 dark:bg-slate-800">
+                <option value="">{isEnglish ? 'Select a domestic airport' : 'Chọn sân bay nội địa'}</option>
+                {editing.diem_di && !isKnownAirport(editing.diem_di) && (
+                  <option value={editing.diem_di}>{isEnglish ? `Keep existing route value: ${editing.diem_di}` : `Giữ địa điểm tuyến cũ: ${editing.diem_di}`}</option>
+                )}
+                {domesticAirports.map((airport) => <option key={airport.code} value={airportValue(airport)} disabled={airportValue(airport) === editing.diem_den}>{airportLabel(airport, isEnglish)}</option>)}
+              </select>
+              <span className="mt-1 block text-xs text-slate-500">{isEnglish ? 'Select an airport by name and IATA code.' : 'Chọn sân bay theo tên và mã IATA.'}</span>
             </label>
             <label className="block text-sm font-medium">
               {isEnglish ? 'Destination' : 'Điểm đến'}
-              <input required maxLength={100} value={editing.diem_den} onChange={(event) => setEditing({ ...editing, diem_den: event.target.value })} placeholder={isEnglish ? 'e.g. Ho Chi Minh City (SGN)' : 'VD: TP.HCM (SGN)'} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800" />
+              <select required value={editing.diem_den} onChange={(event) => setEditing({ ...editing, diem_den: event.target.value })} className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 dark:border-slate-700 dark:bg-slate-800">
+                <option value="">{isEnglish ? 'Select a domestic airport' : 'Chọn sân bay nội địa'}</option>
+                {editing.diem_den && !isKnownAirport(editing.diem_den) && (
+                  <option value={editing.diem_den}>{isEnglish ? `Keep existing route value: ${editing.diem_den}` : `Giữ địa điểm tuyến cũ: ${editing.diem_den}`}</option>
+                )}
+                {domesticAirports.map((airport) => <option key={airport.code} value={airportValue(airport)} disabled={airportValue(airport) === editing.diem_di}>{airportLabel(airport, isEnglish)}</option>)}
+              </select>
+              <span className="mt-1 block text-xs text-slate-500">{isEnglish ? 'Select an airport by name and IATA code.' : 'Chọn sân bay theo tên và mã IATA.'}</span>
             </label>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -395,6 +687,33 @@ export function FlightsPage() {
               <input required type="datetime-local" value={editing.gio_hacanh} onChange={(event) => setEditing({ ...editing, gio_hacanh: event.target.value })} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800" />
             </label>
           </div>
+          <label className="block text-sm font-medium">
+            {isEnglish ? 'Assigned aircraft' : 'Máy bay thực hiện'}
+            <select value={editing.may_bay_id} onChange={(event) => setEditing({ ...editing, may_bay_id: event.target.value })} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800">
+              <option value="">{isEnglish ? 'No aircraft assigned' : 'Chưa phân máy bay'}</option>
+              {aircraft.filter((item) => (
+                (item.trang_thai === 'San sang' || String(item.id) === editing.may_bay_id)
+                && (
+                  findAirlineByName(airlines, item.hang_hang_khong)?.ma_hang === editing.ma_hang
+                  || String(item.id) === editing.may_bay_id
+                )
+              )).map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.ma_dang_ky} — {item.hang_san_xuat} {item.dong_may_bay} ({aircraftStatusLabel(item.trang_thai, isEnglish)})
+                </option>
+              ))}
+            </select>
+            {aircraftLoadError && <span role="alert" className="mt-1 block text-xs text-rose-600">{aircraftLoadError}</span>}
+            {!aircraftLoadError && aircraft.length === 0 && <span className="mt-1 block text-xs text-amber-600">{isEnglish ? 'No aircraft registered yet. Add aircraft in the Aircraft page.' : 'Chưa có máy bay. Hãy thêm trong mục Máy bay.'}</span>}
+            {!aircraftLoadError && editing.ma_hang && aircraft.length > 0 && !aircraft.some((item) => findAirlineByName(airlines, item.hang_hang_khong)?.ma_hang === editing.ma_hang && item.trang_thai === 'San sang') && (
+              <span className="mt-1 block text-xs text-amber-600">{isEnglish ? 'No available aircraft is linked to this airline yet.' : 'Chưa có máy bay sẵn sàng được liên kết với hãng này.'}</span>
+            )}
+            <span className="mt-1 block text-xs text-slate-500">
+              {isEnglish
+              ? 'Only available aircraft without overlapping flights can be assigned.'
+              : 'Chỉ phân công máy bay sẵn sàng và không bị trùng lịch chuyến.'}
+            </span>
+          </label>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm font-medium">
               {isEnglish ? 'Boarding gate' : 'Cổng lên máy bay'}
@@ -424,8 +743,8 @@ export function FlightsPage() {
             </label>
             <label className="block text-sm font-medium">
               {isEnglish ? 'Status' : 'Trạng thái'}
-              <select value={editing.trang_thai} onChange={(event) => setEditing({ ...editing, trang_thai: event.target.value as FlightStatus })} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800">
-                <option value="Dung gio">{isEnglish ? 'On time' : 'Đúng giờ'}</option>
+              <select value={editing.trang_thai} onChange={(event) => setEditing({ ...editing, trang_thai: event.target.value as FlightScheduleStatus })} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800">
+                <option value="Dung gio">{flightStatusLabel('Dung gio', isEnglish)}</option>
                 <option value="Hoan">{isEnglish ? 'Delayed' : 'Hoãn'}</option>
                 <option value="Huy">{isEnglish ? 'Cancelled' : 'Hủy'}</option>
               </select>

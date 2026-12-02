@@ -7,26 +7,40 @@ import {
   Clock3,
   Loader2,
   Megaphone,
+  MessageCircle,
   MessageSquareText,
   Plane,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Send,
-  Sparkles,
   Users,
+  X,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button } from '../components/common/Button'
 import { Modal } from '../components/common/Modal'
 import { PageHeader } from '../components/common/PageHeader'
 import { api } from '../lib/api'
 import { useAppStore } from '../store/useAppStore'
+import { hasRequiredRole } from '../auth/AuthProvider'
 
 type MessageKind = 'announcement' | 'dispatch'
 type UserRole = 'Administrator' | 'Nhân viên'
 type MessageFilter = 'all' | MessageKind
+
+function normalizeMessageRole(value: string | null | undefined): UserRole {
+  if (!value) return 'Nhân viên'
+  const normalized = value.trim().toLowerCase().replace(/\s+/g, ' ')
+
+  if (['administrator', 'admin', 'owner', 'quan tri vien', 'quản trị viên'].includes(normalized)) {
+    return 'Administrator'
+  }
+
+  return 'Nhân viên'
+}
 
 interface AirportMessage {
   id: number
@@ -88,8 +102,9 @@ function formatTime(value: string, language: 'en' | 'vi'): string {
   }).format(date)
 }
 
-function roleLabel(role: UserRole, language: 'en' | 'vi'): string {
-  if (role === 'Administrator') return language === 'vi' ? 'Chủ sân bay' : 'Airport owner'
+function roleLabel(role: UserRole | string, language: 'en' | 'vi'): string {
+  const normalizedRole = normalizeMessageRole(role)
+  if (normalizedRole === 'Administrator') return language === 'vi' ? 'Chủ sân bay' : 'Airport owner'
   return language === 'vi' ? 'Nhân viên' : 'Staff'
 }
 
@@ -169,32 +184,299 @@ function MessageCard({
   )
 }
 
-function AIFutureCard({ language }: { language: 'en' | 'vi' }) {
+interface AIChatTurn {
+  id: number
+  role: 'user' | 'assistant'
+  content: string
+}
+
+interface AIChatResponse {
+  status: 'success' | 'error'
+  data?: { reply: string }
+  message?: string
+}
+
+interface AIChatConfigResponse {
+  status: 'success' | 'error'
+  data?: { configured: boolean }
+  message?: string
+}
+
+export function AIOperationsChat({ language }: { language: 'en' | 'vi' }) {
   const isVietnamese = language === 'vi'
+  const [assistantOpen, setAssistantOpen] = useState(false)
+  const [turns, setTurns] = useState<AIChatTurn[]>([])
+  const [draft, setDraft] = useState('')
+  const [isSending, setIsSending] = useState(false)
+  const [chatError, setChatError] = useState('')
+  const [configStatus, setConfigStatus] = useState<'checking' | 'ready' | 'missing' | 'error'>('checking')
+  const [configCheckVersion, setConfigCheckVersion] = useState(0)
+  const messagesEndRef = useRef<HTMLDivElement>(null)
+  const chatInputRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [turns, isSending])
+
+  useEffect(() => {
+    const input = chatInputRef.current
+    if (!input) return
+    input.style.height = '44px'
+    input.style.height = `${Math.min(Math.max(input.scrollHeight, 44), 96)}px`
+  }, [draft])
+
+  useEffect(() => {
+    if (!assistantOpen) return
+    let active = true
+    setConfigStatus('checking')
+    void api.get<AIChatConfigResponse>('/chatbot_api.php', { withCredentials: true })
+      .then(({ data }) => {
+        if (data.status !== 'success' || typeof data.data?.configured !== 'boolean') {
+          throw new Error(data.message || 'Invalid chatbot configuration response.')
+        }
+        if (active) setConfigStatus(data.data.configured ? 'ready' : 'missing')
+      })
+      .catch(() => {
+        if (active) setConfigStatus('error')
+      })
+    return () => { active = false }
+  }, [assistantOpen, configCheckVersion])
+
+  const submitQuestion = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const question = draft.trim()
+    if (!question || isSending) return
+
+    const userTurn: AIChatTurn = { id: Date.now(), role: 'user', content: question }
+    const requestMessages = [
+      ...turns.slice(-10).map(({ role, content }) => ({ role, content })),
+      { role: 'user' as const, content: question },
+    ]
+    setTurns((current) => [...current, userTurn])
+    setDraft('')
+    setChatError('')
+    setIsSending(true)
+
+    try {
+      const { data } = await api.post<AIChatResponse>(
+        '/chatbot_api.php',
+        { messages: requestMessages },
+        { withCredentials: true, timeout: 120000 },
+      )
+      if (data.status !== 'success' || !data.data || typeof data.data.reply !== 'string') {
+        throw new Error(data.message || (isVietnamese ? 'AI chưa trả về câu trả lời hợp lệ.' : 'The AI returned an invalid response.'))
+      }
+      setTurns((current) => [
+        ...current,
+        { id: Date.now() + 1, role: 'assistant', content: data.data!.reply },
+      ])
+    } catch (error) {
+      setChatError(getErrorMessage(error))
+    } finally {
+      setIsSending(false)
+    }
+  }
+
+  const suggestions = isVietnamese
+    ? ['Tôi có thể làm gì ở mục Thông báo & Điều phối?', 'Hướng dẫn quy trình check-in vé.', 'Cách ghi nhận hành lý cho một vé?']
+    : ['What can I do in Announcements & Dispatch?', 'Explain the ticket check-in process.', 'How do I record baggage for a ticket?']
+
   return (
-    <section className="mt-5 overflow-hidden rounded-2xl border border-dashed border-indigo-300 bg-gradient-to-r from-indigo-50/80 via-white to-sky-50/80 p-5 dark:border-indigo-800 dark:from-indigo-950/30 dark:via-slate-900 dark:to-sky-950/20">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
-          <Bot size={25} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-semibold text-slate-900 dark:text-white">
-              {isVietnamese ? 'Trợ lý AI điều phối' : 'AI Operations Assistant'}
-            </h2>
-            <span className="rounded-full bg-indigo-100 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
-              {isVietnamese ? 'Sắp ra mắt' : 'Coming soon'}
-            </span>
-            <Sparkles size={15} className="text-amber-500" />
+    <>
+      {assistantOpen && (
+        <section
+          role="dialog"
+          aria-modal="false"
+          aria-label={isVietnamese ? 'Trợ lý AI' : 'AI Operations Assistant'}
+          className="fixed bottom-24 right-4 z-50 flex h-[min(70vh,620px)] min-h-[360px] w-[min(92vw,420px)] flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-950 dark:text-white sm:right-6"
+        >
+          <header className="flex items-center justify-between gap-3 bg-gradient-to-r from-indigo-600 to-blue-600 px-4 py-3 text-white">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
+                <Bot size={21} />
+              </span>
+              <div className="min-w-0">
+                <h2 className="truncate text-sm font-bold">
+                  {isVietnamese ? 'Trợ lý AI' : 'AI Operations Assistant'}
+                </h2>
+                <p className="truncate text-xs text-white/80">Hỗ trợ quản trị viên</p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              {turns.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => { setTurns([]); setChatError('') }}
+                  disabled={isSending}
+                  aria-label={isVietnamese ? 'Xóa hội thoại' : 'Clear chat'}
+                  title={isVietnamese ? 'Xóa hội thoại' : 'Clear chat'}
+                  className="rounded-lg p-2 text-white/90 transition hover:bg-white/15 hover:text-white disabled:opacity-50"
+                >
+                  <RotateCcw size={17} />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setAssistantOpen(false)}
+                aria-label={isVietnamese ? 'Đóng chatbot' : 'Close chatbot'}
+                className="rounded-lg p-2 text-white/90 transition hover:bg-white/15 hover:text-white"
+              >
+                <X size={18} />
+              </button>
+            </div>
+          </header>
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          {configStatus === 'missing' && (
+            <div role="alert" className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+              <p className="font-semibold">
+                {isVietnamese ? 'Backend Copilot chưa sẵn sàng.' : 'The Copilot backend is not ready.'}
+              </p>
+              <ol className="mt-1 list-decimal space-y-1 pl-5 text-xs">
+                <li>
+                  {isVietnamese
+                    ? <>Trong thư mục <code className="font-mono">C:\hethongquanly\chatbot_sdk</code>, chạy <code className="font-mono">npm.cmd install</code>.</>
+                    : <>From <code className="font-mono">C:\hethongquanly\chatbot_sdk</code>, run <code className="font-mono">npm.cmd install</code>.</>}
+                </li>
+                <li>
+                  {isVietnamese
+                    ? <>Cài Copilot CLI bằng <code className="font-mono">npm.cmd install -g @github/copilot</code>.</>
+                    : <>Install Copilot CLI with <code className="font-mono">npm.cmd install -g @github/copilot</code>.</>}
+                </li>
+                <li>
+                  {isVietnamese
+                    ? <>Mở <code className="font-mono">copilot</code>, nhập <code className="font-mono">/login</code> và đăng nhập bằng tài khoản có gói Copilot; dùng cùng tài khoản Windows chạy Apache.</>
+                    : <>Run <code className="font-mono">copilot</code>, enter <code className="font-mono">/login</code>, and sign in with a Copilot subscription using the same Windows account as Apache.</>}
+                </li>
+              </ol>
+              <p className="mt-2 text-xs">
+                {isVietnamese
+                  ? 'Không cần API key. Khởi động lại Apache sau khi cài CLI, rồi kiểm tra lại.'
+                  : 'No API key is needed. Restart Apache after installing the CLI, then check again.'}
+              </p>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="mt-2"
+                onClick={() => setConfigCheckVersion((version) => version + 1)}
+              >
+                {isVietnamese ? 'Kiểm tra lại cấu hình' : 'Check configuration again'}
+              </Button>
+            </div>
+          )}
+          {configStatus === 'checking' && (
+            <p className="border-b border-slate-200 px-4 py-2 text-xs text-slate-500 dark:border-slate-800" role="status">
+              {isVietnamese ? 'Đang kiểm tra cấu hình máy chủ…' : 'Checking server configuration…'}
+            </p>
+          )}
+          {configStatus === 'error' && (
+            <div className="flex items-center justify-between gap-2 border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/20 dark:text-rose-300" role="alert">
+              <span>{isVietnamese ? 'Không kiểm tra được cấu hình máy chủ. Hãy tải lại trang hoặc kiểm tra kết nối API.' : 'Could not check server configuration. Reload the page or check the API connection.'}</span>
+              <button type="button" className="shrink-0 underline" onClick={() => setConfigCheckVersion((version) => version + 1)}>
+                {isVietnamese ? 'Thử lại' : 'Retry'}
+              </button>
+            </div>
+          )}
+          <div
+            className="chat-scrollbar flex-1 space-y-3 overflow-y-auto p-4"
+            aria-live="polite"
+            aria-label={isVietnamese ? 'Tin nhắn với trợ lý AI' : 'AI assistant messages'}
+          >
+            {turns.length === 0 ? (
+              <div className="mx-auto max-w-2xl py-8 text-center">
+                <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
+                  <Bot size={23} />
+                </div>
+                <h3 className="font-semibold text-slate-900 dark:text-white">
+                  {isVietnamese ? 'Xin chào! Tôi có thể hỗ trợ gì?' : 'Hello! How can I help?'}
+                </h3>
+                <p className="mt-1 text-sm text-slate-500">
+                  {isVietnamese ? 'Tôi hướng dẫn quy trình và cách sử dụng web; tôi không xem được dữ liệu trực tiếp.' : 'I can explain procedures and the web app, but cannot see live system data.'}
+                </p>
+                <div className="mt-5 flex flex-wrap justify-center gap-2">
+                  {suggestions.map((suggestion) => (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      onClick={() => setDraft(suggestion)}
+                      className="rounded-xl border border-slate-200 px-3 py-2 text-left text-xs text-slate-600 transition-colors hover:border-indigo-300 hover:bg-indigo-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-indigo-950/40"
+                    >
+                      {suggestion}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : turns.map((turn) => (
+              <div key={turn.id} className={`flex ${turn.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                <div className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm ${
+                  turn.role === 'user'
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100'
+                }`}>
+                  <p className={`mb-1 text-[10px] font-semibold tracking-wide opacity-70 ${turn.role === 'user' ? 'uppercase' : ''}`}>
+                    {turn.role === 'user' ? (isVietnamese ? 'Bạn' : 'You') : 'ChatbotAI'}
+                  </p>
+                  <p className="whitespace-pre-wrap break-words">{turn.content}</p>
+                </div>
+              </div>
+            ))}
+            {isSending && (
+              <div className="flex items-center gap-2 text-sm text-slate-500" role="status">
+                <Loader2 size={16} className="animate-spin" />
+                {isVietnamese ? 'ChatbotAI đang trả lời…' : 'ChatbotAI is responding…'}
+              </div>
+            )}
+            <div ref={messagesEndRef} />
           </div>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            {isVietnamese
-              ? 'Khu vực này được dành sẵn để tích hợp chatbot AI hỗ trợ tra cứu chuyến bay và điều phối vận hành trong tương lai.'
-              : 'This space is reserved for a future AI chatbot that can help with flight queries and airport operations.'}
-          </p>
-        </div>
-      </div>
-    </section>
+
+          <div className="border-t border-slate-200 p-3 dark:border-slate-800">
+            {chatError && (
+              <p role="alert" className="mb-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-950/30 dark:text-rose-300">
+                {chatError}
+              </p>
+            )}
+            <form onSubmit={submitQuestion} className="flex gap-2">
+              <textarea
+                ref={chatInputRef}
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+                  event.preventDefault()
+                  event.currentTarget.form?.requestSubmit()
+                }}
+                maxLength={2000}
+                disabled={isSending}
+                rows={1}
+                placeholder={isVietnamese ? 'Nhập tin nhắn' : 'Type your message'}
+                aria-label=                {isVietnamese ? 'Câu hỏi cho Copilot' : 'Question for Copilot'}
+                className="chat-scrollbar max-h-24 min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              />
+              <Button type="submit" icon={<Send size={16} />} loading={isSending} disabled={!draft.trim()} className="bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700">
+                {isVietnamese ? 'Gửi' : 'Send'}
+              </Button>
+            </form>
+            <p className="mt-2 text-center text-[11px] text-slate-500">
+              {isVietnamese
+                ? 'Chỉ hỗ trợ nghiệp vụ sân bay và chức năng được phân quyền trên hệ thống.'
+                : 'Only airport operations and role-authorized system features are supported.'}
+            </p>
+          </div>
+          </div>
+        </section>
+      )}
+      <button
+        type="button"
+        onClick={() => setAssistantOpen((open) => !open)}
+        aria-label={assistantOpen
+          ? (isVietnamese ? 'Đóng chatbot AI' : 'Close AI chatbot')
+          : (isVietnamese ? 'Mở chatbot AI' : 'Open AI chatbot')}
+        aria-expanded={assistantOpen}
+        className="fixed bottom-5 right-4 z-[60] flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-tr from-indigo-600 to-blue-600 text-white shadow-xl shadow-indigo-600/30 transition hover:scale-105 hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-400 sm:right-6"
+      >
+        {assistantOpen ? <X size={22} /> : <MessageCircle size={23} />}
+      </button>
+    </>
   )
 }
 
@@ -300,7 +582,7 @@ export function MessagesPage() {
     }
   }
 
-  const isAdmin = currentUser?.role === 'Administrator'
+  const isAdmin = hasRequiredRole(currentUser?.role, 'Administrator')
   const copy = isVietnamese
     ? {
         title: 'Thông báo & Điều phối',
@@ -479,8 +761,6 @@ export function MessagesPage() {
           )}
         </div>
       </section>
-
-      <AIFutureCard language={language} />
 
       <Modal
         open={isComposerOpen}

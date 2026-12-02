@@ -1,0 +1,15 @@
+{
+  "name": "airport-copilot-chatbot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "chat": "node copilot-chat.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@microsoft/copilot-sdk": "2.0.2"
+  },
+  "allowScripts": {
+    "koffi@3.3.7": true
+  }
+}

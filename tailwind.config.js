@@ -6,11 +6,11 @@ export default {
     extend: {
       colors: {
         brand: {
-          50: '#eef4ff',
-          100: '#dbe8ff',
-          500: '#4f7cff',
-          600: '#3d68e6',
-          700: '#3153c7',
+          50: '#fbf0e9',
+          100: '#f4dfd1',
+          500: '#e79070',
+          600: '#d8754e',
+          700: '#b95838',
         },
       },
       boxShadow: {

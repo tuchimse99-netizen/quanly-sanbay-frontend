@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { Plane } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 
 interface LocationState {
@@ -81,6 +82,12 @@ export function LoginPage() {
             {isSubmitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
           </button>
         </form>
+        <p className="mt-5 text-center text-sm text-slate-500">
+          Bạn là hành khách?{' '}
+          <Link to="/dat-ve" className="font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300">
+            Gửi yêu cầu đặt vé
+          </Link>
+        </p>
       </div>
     </main>
   )

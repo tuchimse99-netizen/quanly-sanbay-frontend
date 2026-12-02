@@ -6,6 +6,9 @@ build/
 # Các file môi trường / cấu hình cá nhân
 .env
 .env.local
+.env.*
+/%COPILOT_HOME%/
+/chatbot_sdk/%COPILOT_HOME%/
 
 # File rác hệ thống / IDE
 .DS_Store

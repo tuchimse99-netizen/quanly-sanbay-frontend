@@ -45,10 +45,6 @@ function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Đã xảy ra lỗi không xác định.'
 }
 
-function initials(name: string): string {
-  return name.trim().split(/\s+/).slice(-2).map((part) => part[0]).join('').toLocaleUpperCase()
-}
-
 function maskedIdentity(value: string): string {
   if (value.length <= 4) return value
   return `${'•'.repeat(Math.min(value.length - 4, 8))}${value.slice(-4)}`
@@ -180,7 +176,7 @@ export function PassengersPage() {
     <>
       <PageHeader
         title={isEnglish ? 'Passengers' : 'Hành khách'}
-        description={isEnglish ? `Manage ${passengers.length} passenger records and identification details.` : `Quản lý ${passengers.length} hồ sơ hành khách và thông tin giấy tờ.`}
+        description={isEnglish ? `Manage ${passengers.length} passenger records and identification details. Only airport administrators can access this directory.` : `Quản lý ${passengers.length} hồ sơ hành khách và thông tin giấy tờ. Chỉ chủ sân bay được truy cập danh bạ này.`}
         actions={
           <Button icon={<Plus size={17} />} onClick={openCreate}>
             {isEnglish ? 'Add passenger' : 'Thêm hành khách'}
@@ -250,10 +246,7 @@ export function PassengersPage() {
                 {filteredPassengers.map((passenger) => (
                   <tr key={passenger.id} className="border-t border-slate-100 dark:border-slate-800">
                     <td className="px-5 py-4">
-                      <button type="button" onClick={() => setSelectedPassenger(passenger)} className="flex items-center gap-3 text-left">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-50 font-semibold text-sky-700 dark:bg-sky-500/10 dark:text-sky-300">
-                          {initials(passenger.ho_ten)}
-                        </span>
+                      <button type="button" onClick={() => setSelectedPassenger(passenger)} className="text-left">
                         <span>
                           <span className="block font-semibold text-slate-900 dark:text-white">{passenger.ho_ten}</span>
                           <span className="block text-xs text-slate-500">{passenger.ma_hk}</span>

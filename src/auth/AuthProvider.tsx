@@ -2,9 +2,32 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import axios from 'axios'
-import { api } from '../lib/api'
+import { ACCESS_TOKEN_KEY, api } from '../lib/api'
 
 export type UserRole = 'Administrator' | 'Nhân viên'
+export type RawUserRole = UserRole | 'admin' | 'staff' | 'Administrator' | 'Nhân viên' | 'Admin' | 'Staff' | 'STAFF' | 'ADMIN'
+
+export function normalizeUserRole(value: string | number | null | undefined): UserRole {
+  if (typeof value !== 'string') {
+    return 'Nhân viên'
+  }
+
+  const normalized = value.trim().toLowerCase().replace(/\s+/g, ' ')
+
+  if (['administrator', 'admin', 'owner', 'quan tri vien', 'quản trị viên', 'superadmin'].includes(normalized)) {
+    return 'Administrator'
+  }
+
+  if (['nhân viên', 'nhan vien', 'staff', 'employee', 'nhân sự', 'nhan su'].includes(normalized)) {
+    return 'Nhân viên'
+  }
+
+  return value === 'Administrator' ? 'Administrator' : 'Nhân viên'
+}
+
+export function hasRequiredRole(userRole: string | null | undefined, requiredRole: UserRole): boolean {
+  return normalizeUserRole(userRole) === requiredRole
+}
 
 export interface AuthUser {
   id: number
@@ -41,16 +64,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refresh = async () => {
     setStatus('loading')
     setError('')
+    if (!sessionStorage.getItem(ACCESS_TOKEN_KEY)) {
+      setUser(null)
+      setStatus('unauthenticated')
+      return
+    }
+
     try {
-      const { data } = await api.get<{ status: string; user: AuthUser }>('/auth_api.php?action=me')
+      const { data } = await api.get<{ status: string; user: Partial<AuthUser> & { role?: string } }>('/auth_api.php?action=me')
       if (data.status !== 'success' || !data.user) {
         throw new Error('Phản hồi xác thực không hợp lệ.')
       }
-      setUser(data.user)
+      setUser({
+        ...data.user,
+        id: Number(data.user.id ?? 0),
+        username: data.user.username ?? '',
+        full_name: data.user.full_name ?? '',
+        email: data.user.email ?? '',
+        role: normalizeUserRole(data.user.role),
+      } as AuthUser)
       setStatus('authenticated')
     } catch (requestError) {
       setUser(null)
       if (axios.isAxiosError(requestError) && requestError.response?.status === 401) {
+        sessionStorage.removeItem(ACCESS_TOKEN_KEY)
         setStatus('unauthenticated')
       } else {
         setStatus('error')
@@ -64,22 +101,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signIn = async (username: string, password: string) => {
-    const { data } = await api.post<{ status: string; user: AuthUser; message?: string }>(
+    sessionStorage.removeItem(ACCESS_TOKEN_KEY)
+    const { data } = await api.post<{ status: string; user: Partial<AuthUser> & { role?: string }; access_token?: string; message?: string }>(
       '/auth_api.php?action=login',
       { username, password },
     )
-    if (data.status !== 'success' || !data.user) {
+    if (data.status !== 'success' || !data.user || !data.access_token) {
       throw new Error(data.message || 'Đăng nhập thất bại.')
     }
-    setUser(data.user)
+    sessionStorage.setItem(ACCESS_TOKEN_KEY, data.access_token)
+    setUser({
+      ...data.user,
+      id: Number(data.user.id ?? 0),
+      username: data.user.username ?? '',
+      full_name: data.user.full_name ?? '',
+      email: data.user.email ?? '',
+      role: normalizeUserRole(data.user.role),
+    } as AuthUser)
     setError('')
     setStatus('authenticated')
   }
 
   const signOut = async () => {
-    await api.post('/auth_api.php?action=logout')
-    setUser(null)
-    setStatus('unauthenticated')
+    try {
+      await api.post('/auth_api.php?action=logout')
+    } finally {
+      sessionStorage.removeItem(ACCESS_TOKEN_KEY)
+      setUser(null)
+      setStatus('unauthenticated')
+    }
   }
 
   const updateUser = (update: Partial<Pick<AuthUser, 'full_name' | 'email'>>) => {
@@ -129,7 +179,7 @@ export function RequireRole({ role }: { role: UserRole }) {
   if (!user) {
     return <Navigate to="/login" replace />
   }
-  return user.role === role
+  return hasRequiredRole(user.role, role)
     ? <Outlet />
     : <Navigate to="/dashboard" replace />
 }

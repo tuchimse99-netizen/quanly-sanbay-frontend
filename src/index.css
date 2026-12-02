@@ -6,8 +6,99 @@
   * { border-color: theme('colors.slate.200'); }
   .dark * { border-color: theme('colors.slate.800'); }
   html { scroll-behavior: smooth; }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #b8795f #eee7e0;
+  }
+  .dark * {
+    scrollbar-color: #81533f #1b1d28;
+  }
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  *::-webkit-scrollbar-track {
+    border-radius: 9999px;
+    background: #eee7e0;
+  }
+  *::-webkit-scrollbar-thumb {
+    border: 2px solid #eee7e0;
+    border-radius: 9999px;
+    background: #b8795f;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: #a95f43;
+  }
+  .dark *::-webkit-scrollbar-track {
+    background: #1b1d28;
+  }
+  .dark *::-webkit-scrollbar-thumb {
+    border-color: #1b1d28;
+    background: #81533f;
+  }
+  .dark *::-webkit-scrollbar-thumb:hover {
+    background: #d8754e;
+  }
+  *::-webkit-scrollbar-corner {
+    background: #eee7e0;
+  }
+  .dark *::-webkit-scrollbar-corner {
+    background: #1b1d28;
+  }
+  .chat-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: #4f46e5 transparent;
+  }
+  .chat-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .chat-scrollbar::-webkit-scrollbar-track {
+    border-radius: 9999px;
+    background: transparent;
+  }
+  .chat-scrollbar::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background: #4f46e5;
+    background-clip: padding-box;
+  }
+  .chat-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #4338ca;
+  }
+  .dark .chat-scrollbar {
+    scrollbar-color: #6366f1 transparent;
+  }
+  .dark .chat-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .dark .chat-scrollbar::-webkit-scrollbar-thumb {
+    background: #6366f1;
+  }
+  .dark .chat-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #818cf8;
+  }
   body { margin: 0; min-width: 320px; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
   button, input, select, textarea { font: inherit; }
+}
+
+@layer base {
+  .dark [class*="dark:bg-slate-950"] { background-color: #12141e !important; }
+  .dark [class*="dark:bg-slate-900"] { background-color: #171923 !important; }
+  .dark [class*="dark:bg-slate-800"] { background-color: #20222d !important; }
+  .dark [class*="dark:bg-slate-700"] { background-color: #292a34 !important; }
+  .dark [class*="dark:border-slate-800"],
+  .dark [class*="dark:border-slate-700"],
+  .dark [class*="dark:border-slate-600"] { border-color: rgb(255 255 255 / 9%) !important; }
+  .dark [class*="dark:text-white"] { color: #f5efe5; }
+  .dark input:not([type="checkbox"]):not([type="radio"]),
+  .dark select,
+  .dark textarea {
+    border-color: rgb(255 255 255 / 12%);
+    background-color: #191b27;
+  }
+  .dark input::placeholder,
+  .dark textarea::placeholder { color: #858796; }
 }
 
 /* =========================================================

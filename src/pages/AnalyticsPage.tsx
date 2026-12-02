@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import {
   AlertCircle,
   BarChart3,
+  Banknote,
   Clock3,
   Loader2,
   Plane,
@@ -36,8 +37,9 @@ interface AnalyticsMetrics {
   delay_rate: number
   total_passengers: number
   active_passengers: number
-  tickets_in_period: number
-  checkins_in_period: number
+  total_tickets: number
+  total_checkins: number
+  checked_in_ticket_revenue: number
 }
 
 interface DailyFlightReport {
@@ -74,8 +76,9 @@ const zeroMetrics: AnalyticsMetrics = {
   delay_rate: 0,
   total_passengers: 0,
   active_passengers: 0,
-  tickets_in_period: 0,
-  checkins_in_period: 0,
+  total_tickets: 0,
+  total_checkins: 0,
+  checked_in_ticket_revenue: 0,
 }
 
 const statusColors = {
@@ -89,6 +92,20 @@ function getErrorMessage(error: unknown): string {
     return error.response?.data?.message || error.message
   }
   return error instanceof Error ? error.message : 'An unknown error occurred.'
+}
+
+function isAnalyticsMetrics(value: unknown): value is AnalyticsMetrics {
+  return typeof value === 'object'
+    && value !== null
+    && 'total_flights' in value && typeof value.total_flights === 'number'
+    && 'delayed_flights' in value && typeof value.delayed_flights === 'number'
+    && 'cancelled_flights' in value && typeof value.cancelled_flights === 'number'
+    && 'delay_rate' in value && typeof value.delay_rate === 'number'
+    && 'total_passengers' in value && typeof value.total_passengers === 'number'
+    && 'active_passengers' in value && typeof value.active_passengers === 'number'
+    && 'total_tickets' in value && typeof value.total_tickets === 'number'
+    && 'total_checkins' in value && typeof value.total_checkins === 'number'
+    && 'checked_in_ticket_revenue' in value && typeof value.checked_in_ticket_revenue === 'number'
 }
 
 function formatReportDate(value: string, language: 'en' | 'vi'): string {
@@ -145,7 +162,7 @@ export function AnalyticsPage() {
       if (
         data.status !== 'success'
         || !data.data
-        || !data.data.metrics
+        || !isAnalyticsMetrics(data.data.metrics)
         || !Array.isArray(data.data.daily_flights)
         || !Array.isArray(data.data.hourly_flights)
       ) {
@@ -166,7 +183,7 @@ export function AnalyticsPage() {
   }, [])
 
   const statusData = [
-    { name: isVietnamese ? 'Đúng giờ' : 'On time', value: Math.max(metrics.total_flights - metrics.delayed_flights - metrics.cancelled_flights, 0), color: statusColors.onTime },
+    { name: isVietnamese ? 'Theo lịch' : 'On schedule', value: Math.max(metrics.total_flights - metrics.delayed_flights - metrics.cancelled_flights, 0), color: statusColors.onTime },
     { name: isVietnamese ? 'Hoãn' : 'Delayed', value: metrics.delayed_flights, color: statusColors.delayed },
     { name: isVietnamese ? 'Hủy' : 'Cancelled', value: metrics.cancelled_flights, color: statusColors.cancelled },
   ]
@@ -176,8 +193,8 @@ export function AnalyticsPage() {
       <PageHeader
         title={isVietnamese ? 'Báo cáo & Thống kê' : 'Reports & Analytics'}
         description={isVietnamese
-          ? 'Lưu lượng chuyến bay, tỷ lệ hoãn và hoạt động hành khách từ dữ liệu thực tế.'
-          : 'Flight traffic, delay rates, and passenger activity from live airport data.'}
+          ? 'Tổng hợp chuyến bay, hành khách, vé và doanh thu từ trước đến nay; lưu lượng theo giờ trong hôm nay.'
+          : 'All-time flights, passengers, tickets, and revenue; hourly traffic for today.'}
         actions={
           <Button type="button" variant="secondary" icon={<RefreshCw size={15} />} onClick={() => void loadAnalytics()} loading={isLoading}>
             {isVietnamese ? 'Tải lại' : 'Refresh'}
@@ -204,18 +221,18 @@ export function AnalyticsPage() {
         </div>
       ) : !loadError ? (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
             <MetricCard
-              title={isVietnamese ? 'Chuyến bay (7 ngày)' : 'Flights (7 days)'}
+              title={isVietnamese ? 'Tổng chuyến bay' : 'Total flights'}
               value={metrics.total_flights.toLocaleString(isVietnamese ? 'vi-VN' : 'en-US')}
-              caption={`${metrics.delayed_flights} ${isVietnamese ? 'hoãn' : 'delayed'} · ${metrics.cancelled_flights} ${isVietnamese ? 'hủy' : 'cancelled'}`}
+              caption={`${metrics.delayed_flights} ${isVietnamese ? 'hoãn' : 'delayed'} · ${metrics.cancelled_flights} ${isVietnamese ? 'hủy' : 'cancelled'} · ${isVietnamese ? 'từ trước đến nay' : 'all time'}`}
               icon={<Plane size={20} />}
               accent="bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-400"
             />
             <MetricCard
               title={isVietnamese ? 'Tỷ lệ hoãn chuyến' : 'Flight delay rate'}
               value={`${metrics.delay_rate.toLocaleString(isVietnamese ? 'vi-VN' : 'en-US')}%`}
-              caption={isVietnamese ? 'Trên các chuyến bay không bị hủy' : 'Of flights that were not cancelled'}
+              caption={isVietnamese ? 'Từ trước đến nay, không tính chuyến bị hủy' : 'All time, excluding cancelled flights'}
               icon={<Clock3 size={20} />}
               accent="bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400"
             />
@@ -227,11 +244,22 @@ export function AnalyticsPage() {
               accent="bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-400"
             />
             <MetricCard
-              title={isVietnamese ? 'Vé & Check-in (7 ngày)' : 'Tickets & Check-ins (7 days)'}
-              value={metrics.tickets_in_period.toLocaleString(isVietnamese ? 'vi-VN' : 'en-US')}
-              caption={`${metrics.checkins_in_period.toLocaleString(isVietnamese ? 'vi-VN' : 'en-US')} ${isVietnamese ? 'lượt check-in' : 'check-ins'}`}
+              title={isVietnamese ? 'Vé & Check-in' : 'Tickets & Check-ins'}
+              value={metrics.total_tickets.toLocaleString(isVietnamese ? 'vi-VN' : 'en-US')}
+              caption={`${metrics.total_checkins.toLocaleString(isVietnamese ? 'vi-VN' : 'en-US')} ${isVietnamese ? 'lượt check-in từ trước đến nay' : 'all-time check-ins'}`}
               icon={<TicketCheck size={20} />}
               accent="bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400"
+            />
+            <MetricCard
+              title={isVietnamese ? 'Tổng doanh thu vé đã check-in' : 'Checked-in ticket revenue'}
+              value={new Intl.NumberFormat(isVietnamese ? 'vi-VN' : 'en-US', {
+                style: 'currency',
+                currency: 'VND',
+                maximumFractionDigits: 0,
+              }).format(metrics.checked_in_ticket_revenue)}
+              caption={isVietnamese ? 'Lũy kế từ các vé đã thanh toán và check-in' : 'All-time revenue from paid, checked-in tickets'}
+              icon={<Banknote size={20} />}
+              accent="bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400"
             />
           </div>
 
@@ -242,7 +270,7 @@ export function AnalyticsPage() {
                   {isVietnamese ? 'Lưu lượng chuyến bay & hành khách' : 'Flight & passenger traffic'}
                 </h2>
                 <p className="text-xs text-slate-500">
-                  {isVietnamese ? 'Theo ngày trong 7 ngày gần nhất' : 'Daily totals for the last 7 days'}
+                  {isVietnamese ? 'Theo ngày từ chuyến bay đầu tiên đến hôm nay' : 'Daily totals from the first flight through today'}
                 </p>
               </div>
               <div className="h-[300px]">
@@ -273,7 +301,7 @@ export function AnalyticsPage() {
                 {isVietnamese ? 'Cơ cấu trạng thái chuyến bay' : 'Flight status breakdown'}
               </h2>
               <p className="text-xs text-slate-500">
-                {isVietnamese ? '7 ngày gần nhất' : 'Last 7 days'}
+                {isVietnamese ? 'Từ trước đến nay' : 'All time'}
               </p>
               <div className="mt-3 h-[250px]">
                 <ResponsiveContainer>
@@ -314,7 +342,7 @@ export function AnalyticsPage() {
               </div>
             </div>
             <div className="h-[300px]">
-              <ResponsiveContainer>
+đ              <ResponsiveContainer>
                 <BarChart data={hourlyFlights}>
                   <CartesianGrid vertical={false} strokeDasharray="4 4" />
                   <XAxis dataKey="hour" tickFormatter={(value: number) => `${String(value).padStart(2, '0')}:00`} />
@@ -324,7 +352,7 @@ export function AnalyticsPage() {
                     formatter={(value, name) => [
                       Number(value).toLocaleString(isVietnamese ? 'vi-VN' : 'en-US'),
                       name === 'on_time_flights'
-                        ? (isVietnamese ? 'Đúng giờ' : 'On time')
+                        ? (isVietnamese ? 'Theo lịch' : 'On schedule')
                         : name === 'delayed_flights'
                           ? (isVietnamese ? 'Hoãn' : 'Delayed')
                           : (isVietnamese ? 'Hủy' : 'Cancelled'),
