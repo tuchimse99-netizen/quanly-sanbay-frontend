@@ -9,7 +9,7 @@ export const api = axios.create({
     || (import.meta.env.DEV
       ? '/quanly_sanbay/api'
       : 'https://quanly-sanbay-backend.onrender.com/api'),
-  timeout: 10000,
+  timeout: 60000,
   withCredentials: false,
   headers: { 'Content-Type': 'application/json' },
 })

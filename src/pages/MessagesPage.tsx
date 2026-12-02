@@ -229,7 +229,7 @@ export function AIOperationsChat({ language }: { language: 'en' | 'vi' }) {
     if (!assistantOpen) return
     let active = true
     setConfigStatus('checking')
-    void api.get<AIChatConfigResponse>('/chatbot_api.php', { withCredentials: true })
+    void api.get<AIChatConfigResponse>('/chatbot_api.php')
       .then(({ data }) => {
         if (data.status !== 'success' || typeof data.data?.configured !== 'boolean') {
           throw new Error(data.message || 'Invalid chatbot configuration response.')
@@ -261,7 +261,7 @@ export function AIOperationsChat({ language }: { language: 'en' | 'vi' }) {
       const { data } = await api.post<AIChatResponse>(
         '/chatbot_api.php',
         { messages: requestMessages },
-        { withCredentials: true, timeout: 120000 },
+        { timeout: 120000 },
       )
       if (data.status !== 'success' || !data.data || typeof data.data.reply !== 'string') {
         throw new Error(data.message || (isVietnamese ? 'AI chưa trả về câu trả lời hợp lệ.' : 'The AI returned an invalid response.'))
