@@ -6,7 +6,9 @@ export const CUSTOMER_ACCESS_TOKEN_KEY = 'airport_customer_access_token'
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL
-    ?? (import.meta.env.DEV ? '/quanly_sanbay/api' : '/api'),
+    || (import.meta.env.DEV
+      ? '/quanly_sanbay/api'
+      : 'https://quanly-sanbay-backend.onrender.com/api'),
   timeout: 10000,
   withCredentials: false,
   headers: { 'Content-Type': 'application/json' },
