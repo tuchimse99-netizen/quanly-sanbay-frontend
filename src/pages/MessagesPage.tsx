@@ -329,29 +329,29 @@ export function AIOperationsChat({ language }: { language: 'en' | 'vi' }) {
           {configStatus === 'missing' && (
             <div role="alert" className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
               <p className="font-semibold">
-                {isVietnamese ? 'Backend Copilot chưa sẵn sàng.' : 'The Copilot backend is not ready.'}
+                {isVietnamese ? 'Backend trợ lý AI chưa được cấu hình.' : 'The AI assistant backend is not configured.'}
               </p>
               <ol className="mt-1 list-decimal space-y-1 pl-5 text-xs">
                 <li>
                   {isVietnamese
-                    ? <>Trong thư mục <code className="font-mono">C:\hethongquanly\chatbot_sdk</code>, chạy <code className="font-mono">npm.cmd install</code>.</>
-                    : <>From <code className="font-mono">C:\hethongquanly\chatbot_sdk</code>, run <code className="font-mono">npm.cmd install</code>.</>}
+                    ? <>Trong Render Dashboard, đặt <code className="font-mono">AI_API_KEY</code> làm secret.</>
+                    : <>In the Render Dashboard, set <code className="font-mono">AI_API_KEY</code> as a secret.</>}
                 </li>
                 <li>
                   {isVietnamese
-                    ? <>Cài Copilot CLI bằng <code className="font-mono">npm.cmd install -g @github/copilot</code>.</>
-                    : <>Install Copilot CLI with <code className="font-mono">npm.cmd install -g @github/copilot</code>.</>}
+                    ? <>Không bắt buộc: đặt <code className="font-mono">AI_MODEL</code>; mặc định là <code className="font-mono">gemini-2.5-flash</code>.</>
+                    : <>Optional: set <code className="font-mono">AI_MODEL</code>; the default is <code className="font-mono">gemini-2.5-flash</code>.</>}
                 </li>
                 <li>
                   {isVietnamese
-                    ? <>Mở <code className="font-mono">copilot</code>, nhập <code className="font-mono">/login</code> và đăng nhập bằng tài khoản có gói Copilot; dùng cùng tài khoản Windows chạy Apache.</>
-                    : <>Run <code className="font-mono">copilot</code>, enter <code className="font-mono">/login</code>, and sign in with a Copilot subscription using the same Windows account as Apache.</>}
+                    ? <>Lưu biến môi trường và deploy lại backend; không đặt API key trong frontend.</>
+                    : <>Save the environment variables and redeploy the backend; do not put the API key in the frontend.</>}
                 </li>
               </ol>
               <p className="mt-2 text-xs">
                 {isVietnamese
-                  ? 'Không cần API key. Khởi động lại Apache sau khi cài CLI, rồi kiểm tra lại.'
-                  : 'No API key is needed. Restart Apache after installing the CLI, then check again.'}
+                  ? 'Sau khi backend khởi động lại, hãy kiểm tra cấu hình lần nữa.'
+                  : 'After the backend restarts, check the configuration again.'}
               </p>
               <Button
                 type="button"
@@ -449,7 +449,7 @@ export function AIOperationsChat({ language }: { language: 'en' | 'vi' }) {
                 disabled={isSending}
                 rows={1}
                 placeholder={isVietnamese ? 'Nhập tin nhắn' : 'Type your message'}
-                aria-label=                {isVietnamese ? 'Câu hỏi cho Copilot' : 'Question for Copilot'}
+                aria-label={isVietnamese ? 'Câu hỏi cho trợ lý AI' : 'Question for AI assistant'}
                 className="chat-scrollbar max-h-24 min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
               />
               <Button type="submit" icon={<Send size={16} />} loading={isSending} disabled={!draft.trim()} className="bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700">
