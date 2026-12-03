@@ -116,7 +116,7 @@ export function PublicBookingChatWidget({ isEnglish }: { isEnglish: boolean }) {
           role="dialog"
           aria-modal="false"
           aria-labelledby="public-booking-chat-title"
-          className="fixed bottom-24 right-4 z-50 flex h-[min(70vh,620px)] min-h-[360px] w-[min(92vw,420px)] flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-950 dark:text-white sm:right-6"
+          className="fixed bottom-24 right-4 z-50 flex h-[min(70vh,620px)] min-h-[360px] w-[calc(100vw_-_2rem)] max-w-[420px] flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-950 dark:text-white sm:right-6"
         >
           <header className="flex items-center justify-between gap-3 bg-gradient-to-r from-indigo-600 to-blue-600 px-4 py-3 text-white">
             <div className="flex min-w-0 items-center gap-3">
