@@ -1,14 +1,14 @@
-import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, Globe, Moon, Plane, ShieldCheck, Sun, Ticket } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, Globe, Plane, ShieldCheck, Ticket, X } from 'lucide-react'
 import axios from 'axios'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { FormEvent, MouseEvent } from 'react'
-import { flushSync } from 'react-dom'
+import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { PublicBookingChatWidget } from '../components/common/PublicBookingChatWidget'
 import { PublicCustomerAccount } from '../components/common/PublicCustomerAccount'
 import type { CustomerAccount, CustomerPassengerProfile } from '../components/common/PublicCustomerAccount'
 import { SeatMap } from '../components/common/SeatMap'
 import type { SeatReservation } from '../components/common/SeatMap'
+import { ThemeToggleButton } from '../components/common/ThemeToggleButton'
 import { api } from '../lib/api'
 import { airportLabel, domesticAirports } from '../lib/vietnamAirports'
 import { effectiveSeatCapacity, seatClassAvailability, SEAT_CLASS_BENEFITS, SEAT_CLASS_ORDER, SEAT_CLASS_PRICES } from '../lib/seatConfiguration'
@@ -150,41 +150,6 @@ export function PublicBookingPage() {
   const toggleLanguage = useAppStore((state) => state.toggleLanguage)
   const isEnglish = language === 'en'
 
-  const handleToggleTheme = (event: MouseEvent<HTMLButtonElement>) => {
-    if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      toggleTheme()
-      return
-    }
-
-    const bounds = event.currentTarget.getBoundingClientRect()
-    const x = event.clientX || bounds.left + bounds.width / 2
-    const y = event.clientY || bounds.top + bounds.height / 2
-    const endRadius = Math.hypot(
-      Math.max(x, window.innerWidth - x),
-      Math.max(y, window.innerHeight - y),
-    )
-
-    const transition = document.startViewTransition(() => {
-      flushSync(toggleTheme)
-    })
-
-    transition.ready.then(() => {
-      document.documentElement.animate(
-        {
-          clipPath: [
-            `circle(0px at ${x}px ${y}px)`,
-            `circle(${endRadius}px at ${x}px ${y}px)`,
-          ],
-        },
-        {
-          duration: 400,
-          easing: 'ease-out',
-          pseudoElement: '::view-transition-new(root)',
-        },
-      )
-    })
-  }
-
   const [flights, setFlights] = useState<PublicFlight[]>([])
   const [search, setSearch] = useState<BookingSearch>(blankSearch)
   const [defaultTicketClass, setDefaultTicketClass] = useState<TicketClass>('Pho thong')
@@ -195,6 +160,8 @@ export function PublicBookingPage() {
   const [step, setStep] = useState<BookingStep>('seat')
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isBookingCoolingDown, setIsBookingCoolingDown] = useState(false)
+  const [isSeatDialogOpen, setIsSeatDialogOpen] = useState(false)
   const [seatReservations, setSeatReservations] = useState<SeatReservation[]>([])
   const [seatMapLoading, setSeatMapLoading] = useState(false)
   const [seatMapError, setSeatMapError] = useState('')
@@ -208,7 +175,51 @@ export function PublicBookingPage() {
   const [customerAccount, setCustomerAccount] = useState<CustomerAccount | null>(null)
   const [customerProfiles, setCustomerProfiles] = useState<CustomerPassengerProfile[]>([])
   const [savePassengerProfiles, setSavePassengerProfiles] = useState(false)
+  const bookingSubmissionLock = useRef(false)
+  const bookingCooldownUntil = useRef(0)
+  const bookingCooldownTimer = useRef<number | null>(null)
+  const seatDialogTrigger = useRef<HTMLButtonElement | null>(null)
+  const seatDialog = useRef<HTMLElement | null>(null)
+  const selectedFlightSection = useRef<HTMLElement | null>(null)
   const paymentMethod: PaymentMethod = 'Chuyen khoan QR'
+
+  useEffect(() => () => {
+    if (bookingCooldownTimer.current !== null) window.clearTimeout(bookingCooldownTimer.current)
+  }, [])
+
+  useEffect(() => {
+    if (!isSeatDialogOpen) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        closeSeatDialog()
+        return
+      }
+      if (event.key !== 'Tab') return
+      const focusable = seatDialog.current?.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )
+      if (!focusable?.length) {
+        event.preventDefault()
+        return
+      }
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isSeatDialogOpen])
 
   useEffect(() => {
     if (paymentCheckStatus !== 'checking') return
@@ -387,7 +398,32 @@ export function PublicBookingPage() {
     setStep('seat')
   }
 
-  const selectFlight = (flight: PublicFlight, ticketClass: TicketClass, availablePassengers: number) => {
+  const openSeatDialog = (trigger?: HTMLButtonElement) => {
+    if (trigger) seatDialogTrigger.current = trigger
+    setIsSeatDialogOpen(true)
+  }
+
+  const closeSeatDialog = () => {
+    setIsSeatDialogOpen(false)
+    window.requestAnimationFrame(() => seatDialogTrigger.current?.focus())
+  }
+
+  const continueToPassengerDetails = () => {
+    setStep('passenger')
+    setError('')
+    setIsSeatDialogOpen(false)
+    window.setTimeout(() => {
+      selectedFlightSection.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      selectedFlightSection.current?.focus({ preventScroll: true })
+    }, 0)
+  }
+
+  const selectFlight = (
+    flight: PublicFlight,
+    ticketClass: TicketClass,
+    availablePassengers: number,
+    trigger?: HTMLButtonElement,
+  ) => {
     const nextPassengerCount = Math.max(1, Math.min(passengerCount, availablePassengers, 9))
     setDefaultTicketClass(ticketClass)
     setPassengerCount(nextPassengerCount)
@@ -404,6 +440,7 @@ export function PublicBookingPage() {
     setStep('seat')
     setError('')
     setPaymentCheckStatus('idle')
+    openSeatDialog(trigger)
   }
 
   const updatePassenger = (index: number, patch: Partial<BookingPassenger>) => {
@@ -465,7 +502,7 @@ export function PublicBookingPage() {
 
   const submitCheckout = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (isSubmitting) return
+    if (bookingSubmissionLock.current || Date.now() < bookingCooldownUntil.current) return
     if (!selectedFlight) {
       setError('Vui lòng chọn chuyến bay trước.')
       setStep('seat')
@@ -478,6 +515,7 @@ export function PublicBookingPage() {
     if (!allSeatsSelected) {
       setError('Vui lòng chọn một ghế riêng, còn trống cho từng hành khách.')
       setStep('seat')
+      openSeatDialog()
       return
     }
     if (new Set(form.passengers.map((passenger) => passenger.cccd_passport.trim().toLocaleUpperCase('vi'))).size !== form.passengers.length) {
@@ -485,6 +523,11 @@ export function PublicBookingPage() {
       return
     }
 
+    bookingSubmissionLock.current = true
+    bookingCooldownUntil.current = Date.now() + 3000
+    setIsBookingCoolingDown(true)
+    if (bookingCooldownTimer.current !== null) window.clearTimeout(bookingCooldownTimer.current)
+    bookingCooldownTimer.current = window.setTimeout(() => setIsBookingCoolingDown(false), 3000)
     setIsSubmitting(true)
     setError('')
     try {
@@ -524,9 +567,11 @@ export function PublicBookingPage() {
       setPaymentOption('qr')
       setPaymentCheckStatus('idle')
       setStep('seat')
+      setIsSeatDialogOpen(false)
     } catch (submitError) {
       setError(getErrorMessage(submitError))
     } finally {
+      bookingSubmissionLock.current = false
       setIsSubmitting(false)
     }
   }
@@ -534,7 +579,7 @@ export function PublicBookingPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#faf8f5] via-[#f3f4f6] to-[#f8f3ee] text-slate-900 transition-colors dark:bg-none dark:bg-[#11131d] dark:text-[#f5efe5]">
       <header className="border-b border-[#e5e0dc] bg-white/90 backdrop-blur-xl dark:border-white/10 dark:bg-[#11131d]/90">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 lg:px-8">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-y-3 px-3 py-3 sm:flex-nowrap sm:px-5 sm:py-4 lg:px-8">
           <Link to="/dat-ve" className="flex items-center gap-3" aria-label={isEnglish ? '5AE Airport booking' : 'Đặt vé 5AE Sân Bay'}>
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-[#bd5b3b] via-[#d8754e] to-[#c9a66b] shadow-lg shadow-[#bd5b3b]/20">
               <Plane size={19} />
@@ -544,7 +589,7 @@ export function PublicBookingPage() {
               <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-[#a75a3d] dark:text-[#d49a7d]">{isEnglish ? 'Online booking' : 'Đặt vé trực tuyến'}</span>
             </span>
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
             <PublicCustomerAccount
               isEnglish={isEnglish}
               onAuthenticated={handleCustomerAuthenticated}
@@ -559,15 +604,12 @@ export function PublicBookingPage() {
               <Globe size={14} className="text-[#b95838] dark:text-[#e79070]" />
               <span>{language === 'en' ? 'EN' : 'VI'}</span>
             </button>
-            <button
-              type="button"
-              onClick={handleToggleTheme}
-              aria-label={isEnglish ? `Switch to ${theme === 'light' ? 'dark' : 'light'} mode` : `Chuyển sang giao diện ${theme === 'light' ? 'tối' : 'sáng'}`}
-              title={isEnglish ? `Switch to ${theme === 'light' ? 'dark' : 'light'} mode` : `Chuyển sang giao diện ${theme === 'light' ? 'tối' : 'sáng'}`}
+            <ThemeToggleButton
+              theme={theme}
+              onToggle={toggleTheme}
+              ariaLabel={isEnglish ? `Switch to ${theme === 'light' ? 'dark' : 'light'} mode` : `Chuyển sang giao diện ${theme === 'light' ? 'tối' : 'sáng'}`}
               className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#e8dfd6] bg-white/65 text-slate-600 shadow-sm transition hover:border-[#c9a66b]/50 hover:bg-[#fffaf1] dark:border-white/10 dark:bg-white/[0.045] dark:text-slate-300 dark:hover:bg-white/[0.08]"
-            >
-              {theme === 'light' ? <Moon size={16} /> : <Sun size={16} className="text-amber-400" />}
-            </button>
+            />
             <Link to="/login" className="rounded-xl border border-[#e8dfd6] px-4 py-2 text-sm text-slate-700 transition hover:border-[#d8754e]/50 hover:text-[#a95034] dark:border-white/10 dark:text-slate-300 dark:hover:text-white">
               {isEnglish ? 'Staff login' : 'Dành cho nhân viên'}
             </Link>
@@ -708,7 +750,7 @@ export function PublicBookingPage() {
                               <button
                                 type="button"
                                 disabled={isCheckingFareAvailability || Boolean(fareAvailabilityError) || !canBookAnyClass || remaining === 0}
-                                onClick={() => selectFlight(flight, initialTicketClass, remaining)}
+                                onClick={(event) => selectFlight(flight, initialTicketClass, remaining, event.currentTarget)}
                                 className="h-10 rounded-lg bg-slate-100 px-5 text-xs font-bold transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white/10 dark:hover:bg-white/15"
                               >
                                 {isCheckingFareAvailability
@@ -742,7 +784,7 @@ export function PublicBookingPage() {
                                     <button
                                       type="button"
                                       disabled={isCheckingFareAvailability || Boolean(fareAvailabilityError) || !canBook}
-                                      onClick={() => selectFlight(flight, ticketClass, remaining)}
+                                      onClick={(event) => selectFlight(flight, ticketClass, remaining, event.currentTarget)}
                                       className={`mt-3 h-9 w-full rounded-lg bg-[#bd5b3b] text-xs font-bold text-white shadow-sm transition hover:bg-[#a84e33] disabled:cursor-not-allowed disabled:opacity-40 ${isFareSelected ? 'ring-2 ring-[#c9a66b]/60' : ''}`}
                                     >
                                       {isCheckingFareAvailability
@@ -769,7 +811,7 @@ export function PublicBookingPage() {
               </section>
 
               {selectedFlight && (
-                <section className="mt-6 border-t border-slate-200 pt-6 dark:border-white/10">
+                <section ref={selectedFlightSection} tabIndex={-1} className="mt-6 scroll-mt-4 border-t border-slate-200 pt-6 outline-none dark:border-white/10">
                   <div className="mb-5 flex items-center justify-between gap-3">
                     <div>
                       <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#a75a3d] dark:text-[#d49a7d]">{isEnglish ? 'Selected flight' : 'Chuyến đã chọn'}</p>
@@ -781,19 +823,6 @@ export function PublicBookingPage() {
                     </button>
                   </div>
 
-                  <label className="mb-5 block max-w-xs text-sm font-medium">
-                    {isEnglish ? 'Passengers in this booking' : 'Số hành khách trong lượt đặt vé'}
-                    <select
-                      value={passengerCount}
-                      onChange={(event) => updateBookingPassengerCount(Number(event.target.value))}
-                      className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-white/10 dark:bg-[#11131d] dark:text-slate-100"
-                    >
-                      {Array.from({ length: Math.min(9, selectedFlightRemainingSeats) }, (_, index) => index + 1).map((count) => (
-                        <option key={count} value={count}>{count} {isEnglish ? (count === 1 ? 'passenger' : 'passengers') : 'hành khách'}</option>
-                      ))}
-                    </select>
-                  </label>
-
                   <div className="mb-5 grid grid-cols-2 gap-2" aria-label={isEnglish ? 'Booking progress' : 'Tiến trình đặt vé'}>
                     <div className={`rounded-lg border px-3 py-2 text-center text-xs font-semibold ${step === 'seat' ? 'border-[#d8754e]/60 bg-[#d8754e]/15 text-[#a95034] dark:text-[#f0a184]' : 'border-emerald-500/30 text-emerald-700 dark:text-emerald-300'}`}>{isEnglish ? `1. Select seats (${form.passengers.length})` : form.passengers.length === 1 ? '1. Chọn ghế cho hành khách' : `1. Chọn ghế cho nhóm ${form.passengers.length} hành khách`}</div>
                     <div className={`rounded-lg border px-3 py-2 text-center text-xs font-semibold ${step === 'passenger' ? 'border-[#d8754e]/60 bg-[#d8754e]/15 text-[#a95034] dark:text-[#f0a184]' : 'border-slate-200 text-slate-500 dark:border-white/10 dark:text-slate-500'}`}>{isEnglish ? '2. Passenger details' : '2. Thông tin hành khách'}</div>
@@ -801,69 +830,25 @@ export function PublicBookingPage() {
 
                   {step === 'seat' && (
                     <section className="space-y-4" aria-label={isEnglish ? 'Select seats for each passenger' : 'Chọn ghế cho từng hành khách'}>
-                      <div>
-                        <h3 className="text-sm font-bold">{isEnglish ? 'Choose seats for each passenger' : 'Chọn ghế riêng cho từng hành khách'}</h3>
-                        <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{isEnglish ? 'Choose a fare class for each passenger, then select an available seat in that class.' : 'Chọn hạng vé riêng cho từng hành khách, sau đó chọn ghế còn trống thuộc hạng đó.'}</p>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {form.passengers.map((passenger, index) => (
-                          <button key={index} type="button" onClick={() => setActivePassengerIndex(index)} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${activePassengerIndex === index ? 'border-[#d8754e]/60 bg-[#d8754e]/15 text-[#a95034] dark:text-[#f0a184]' : 'border-slate-200 text-slate-600 dark:border-white/10 dark:text-slate-300'}`}>
-                            {isEnglish ? `Passenger ${index + 1}` : `Hành khách ${index + 1}`} · {ticketClassLabel(passenger.ticketClass, isEnglish)}{passenger.ghe_uu_tien ? ` · ${passenger.ghe_uu_tien}` : ''}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4 dark:border-white/10 dark:bg-[#11131d]/60">
-                        {seatMapLoading ? (
-                          <p role="status" className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">{isEnglish ? 'Loading seat map...' : 'Đang tải sơ đồ ghế...'}</p>
-                        ) : seatMapError ? (
-                          <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-400/10 dark:text-rose-200">{isEnglish ? 'Could not load seat map: ' : 'Không tải được sơ đồ ghế: '}{seatMapError}</p>
-                        ) : (
-                          <SeatMap
-                            capacity={seatMapCapacity}
-                            reservations={seatReservationsForActivePassenger}
-                            isEnglish={isEnglish}
-                            selectedSeat={activePassenger?.ghe_uu_tien}
-                            lockedTicketClass={activePassenger?.ticketClass}
-                            selectedTicketClass={activePassenger?.ticketClass}
-                            aircraftModel={selectedFlight.dong_may_bay}
-                            onSelectTicketClass={(ticketClass) => updatePassenger(activePassengerIndex, {
-                              ticketClass,
-                              ghe_uu_tien: '',
-                            })}
-                            onSelectSeat={(seat) => updatePassenger(activePassengerIndex, { ghe_uu_tien: seat })}
-                          />
-                        )}
-                      </div>
-                      {activePassenger && (
-                        <section
-                          aria-live="polite"
-                          className="rounded-2xl border border-slate-500 bg-slate-800 p-4 text-slate-100 shadow-sm"
-                        >
-                          <h4 className={`mb-3 text-sm font-bold ${
-                            activePassenger.ticketClass === 'Thuong gia'
-                              ? 'text-amber-300'
-                              : activePassenger.ticketClass === 'Pho thong dac biet'
-                                ? 'text-teal-300'
-                                : 'text-sky-300'
-                          }`}>
-                            {isEnglish ? `${ticketClassLabel(activePassenger.ticketClass, true)} benefits` : `Quyền lợi ${ticketClassLabel(activePassenger.ticketClass, false)}`}
-                          </h4>
-                          <ul className="grid gap-x-6 gap-y-2 text-xs sm:grid-cols-2">
-                            {SEAT_CLASS_BENEFITS[activePassenger.ticketClass][isEnglish ? 'en' : 'vi'].map((benefit) => (
-                              <li key={benefit} className="flex items-start gap-2">
-                                <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-emerald-300" aria-hidden="true" />
-                                <span>{benefit}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </section>
-                      )}
-                      <p className="rounded-xl border border-[#d8754e]/20 bg-[#d8754e]/[0.07] p-3 text-xs text-slate-700 dark:text-slate-300">
-                        {isEnglish ? `Estimated total for ${form.passengers.length} passenger${form.passengers.length === 1 ? '' : 's'}: ` : `Tổng tiền tạm tính ${form.passengers.length === 1 ? 'cho 1 hành khách' : `cho nhóm ${form.passengers.length} hành khách`}: `}<strong className="text-[#a95034] dark:text-[#f0a184]">{formatPrice(estimatedTotal, isEnglish)}</strong>.
+                      <p className="text-sm text-slate-600 dark:text-slate-300">
+                        {allSeatsSelected
+                          ? (isEnglish ? `Seats selected: ${form.passengers.map((passenger) => passenger.ghe_uu_tien).join(', ')}` : `Đã chọn ghế: ${form.passengers.map((passenger) => passenger.ghe_uu_tien).join(', ')}`)
+                          : (isEnglish ? 'Open the seat map to choose seats for each passenger.' : 'Mở sơ đồ để chọn ghế cho từng hành khách.')}
                       </p>
-                      <button type="button" disabled={!allSeatsSelected || seatMapLoading || Boolean(seatMapError)} onClick={() => { setStep('passenger'); setError('') }} className="h-11 w-full rounded-xl bg-gradient-to-r from-[#bd5b3b] to-[#d8754e] text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50">
-                        {isEnglish ? 'Continue to passenger details' : 'Tiếp tục nhập thông tin'}
+                      <button
+                        type="button"
+                        onClick={(event) => openSeatDialog(event.currentTarget)}
+                        className="h-11 w-full rounded-xl bg-gradient-to-r from-[#bd5b3b] to-[#d8754e] text-sm font-bold text-white"
+                      >
+                        {allSeatsSelected
+                          ? (isEnglish ? 'Change seats' : 'Đổi ghế')
+                          : (isEnglish ? 'Open seat map' : 'Mở sơ đồ chọn ghế')}
                       </button>
+                      {allSeatsSelected && (
+                        <button type="button" onClick={continueToPassengerDetails} className="h-11 w-full rounded-xl border border-slate-300 text-sm font-bold dark:border-white/15">
+                          {isEnglish ? 'Continue to passenger details' : 'Tiếp tục nhập thông tin'}
+                        </button>
+                      )}
                     </section>
                   )}
 
@@ -871,7 +856,7 @@ export function PublicBookingPage() {
                     <form onSubmit={submitCheckout} className="space-y-5">
                       <div className="flex items-center justify-between gap-3">
                         <h3 className="text-sm font-bold">{isEnglish ? 'Contact and passenger details' : 'Thông tin liên hệ và hành khách'}</h3>
-                        <button type="button" disabled={isSubmitting} onClick={() => setStep('seat')} className="inline-flex items-center gap-1 text-xs font-semibold text-[#e79070] disabled:opacity-50">
+                        <button type="button" disabled={isSubmitting} onClick={(event) => { setStep('seat'); openSeatDialog(event.currentTarget) }} className="inline-flex items-center gap-1 text-xs font-semibold text-[#e79070] disabled:opacity-50">
                           <ArrowLeft size={14} /> {isEnglish ? 'Edit seats' : 'Sửa ghế'}
                         </button>
                       </div>
@@ -985,8 +970,12 @@ export function PublicBookingPage() {
                           </div>
                         </div>
                       )}
-                      <button type="submit" disabled={isSubmitting || !allSeatsSelected || !form.passengers.every((passenger) => passenger.ho_ten.trim() && passenger.cccd_passport.trim() && passenger.ngay_sinh && passenger.quoc_tich.trim()) || (!form.so_dien_thoai.trim() && !form.email.trim()) || Boolean(seatMapError)} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#bd5b3b] via-[#d8754e] to-[#c97954] px-5 text-sm font-bold text-white shadow-lg shadow-[#bd5b3b]/15 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
-                        {isSubmitting ? (isEnglish ? 'Submitting...' : 'Đang gửi yêu cầu...') : (isEnglish ? 'Submit booking request' : 'Yêu cầu đặt vé')} {!isSubmitting && <ArrowRight size={17} />}
+                      <button type="submit" disabled={isSubmitting || isBookingCoolingDown || !allSeatsSelected || !form.passengers.every((passenger) => passenger.ho_ten.trim() && passenger.cccd_passport.trim() && passenger.ngay_sinh && passenger.quoc_tich.trim()) || (!form.so_dien_thoai.trim() && !form.email.trim()) || Boolean(seatMapError)} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#bd5b3b] via-[#d8754e] to-[#c97954] px-5 text-sm font-bold text-white shadow-lg shadow-[#bd5b3b]/15 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
+                        {isSubmitting
+                          ? (isEnglish ? 'Submitting...' : 'Đang gửi yêu cầu...')
+                          : isBookingCoolingDown
+                            ? (isEnglish ? 'Please wait...' : 'Vui lòng đợi...')
+                            : (isEnglish ? 'Submit booking request' : 'Yêu cầu đặt vé')} {!isSubmitting && !isBookingCoolingDown && <ArrowRight size={17} />}
                       </button>
                       <p className="text-center text-[11px] leading-5 text-slate-500">{isEnglish ? 'Each passenger has a separate fare and preferred seat under one request code. Staff confirm fares and seats before ticket issuance.' : 'Mỗi hành khách có yêu cầu và ghế ưu tiên riêng, dùng chung một mã yêu cầu. Nhân viên xác nhận giá và chỗ trước khi xuất vé.'}</p>
                     </form>
@@ -997,6 +986,130 @@ export function PublicBookingPage() {
           )}
         </section>
       </main>
+      {isSeatDialogOpen && selectedFlight && (
+        <>
+          <div aria-hidden="true" onClick={closeSeatDialog} className="fixed inset-0 z-[59] bg-slate-950/70 backdrop-blur-sm" />
+          <section
+            ref={seatDialog}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="seat-selection-title"
+            className="fixed inset-2 z-[60] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl dark:border-white/10 dark:bg-[#171923] dark:text-slate-100 sm:inset-4 lg:inset-8"
+          >
+            <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-white/10 sm:px-6">
+              <div className="min-w-0">
+                <h2 id="seat-selection-title" className="truncate text-base font-bold sm:text-lg">
+                  {isEnglish ? 'Choose your seats' : 'Chọn ghế ngồi'}
+                </h2>
+                <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                  {selectedFlight.ma_chuyenbay} · {flightAirportLabel(selectedFlight.diem_di, isEnglish)} <ArrowRight size={12} className="mx-1 inline" /> {flightAirportLabel(selectedFlight.diem_den, isEnglish)}
+                </p>
+              </div>
+              <button
+                type="button"
+                autoFocus
+                onClick={closeSeatDialog}
+                aria-label={isEnglish ? 'Close seat selection' : 'Đóng cửa sổ chọn ghế'}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10"
+              >
+                <X size={20} />
+              </button>
+            </header>
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-3 sm:p-5">
+              <label className="block max-w-sm text-sm font-medium">
+                {isEnglish ? 'Passengers in this booking' : 'Số hành khách trong lượt đặt vé'}
+                <select
+                  value={passengerCount}
+                  onChange={(event) => updateBookingPassengerCount(Number(event.target.value))}
+                  className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-white/10 dark:bg-[#11131d] dark:text-slate-100"
+                >
+                  {Array.from({ length: Math.min(9, selectedFlightRemainingSeats) }, (_, index) => index + 1).map((count) => (
+                    <option key={count} value={count}>{count} {isEnglish ? (count === 1 ? 'passenger' : 'passengers') : 'hành khách'}</option>
+                  ))}
+                </select>
+              </label>
+              <div>
+                <h3 className="text-sm font-bold">{isEnglish ? 'Choose seats for each passenger' : 'Chọn ghế riêng cho từng hành khách'}</h3>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{isEnglish ? 'Choose a fare class for each passenger, then select an available seat in that class.' : 'Chọn hạng vé riêng cho từng hành khách, sau đó chọn ghế còn trống thuộc hạng đó.'}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {form.passengers.map((passenger, index) => (
+                  <button
+                    key={index}
+                    type="button"
+                    onClick={() => setActivePassengerIndex(index)}
+                    aria-pressed={activePassengerIndex === index}
+                    className={`rounded-lg border px-3 py-2 text-xs font-semibold ${activePassengerIndex === index ? 'border-[#d8754e]/60 bg-[#d8754e]/15 text-[#a95034] dark:text-[#f0a184]' : 'border-slate-200 text-slate-600 dark:border-white/10 dark:text-slate-300'}`}
+                  >
+                    {isEnglish ? `Passenger ${index + 1}` : `Hành khách ${index + 1}`} · {ticketClassLabel(passenger.ticketClass, isEnglish)}{passenger.ghe_uu_tien ? ` · ${passenger.ghe_uu_tien}` : ''}
+                  </button>
+                ))}
+              </div>
+              <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4 dark:border-white/10 dark:bg-[#11131d]/60">
+                {seatMapLoading ? (
+                  <p role="status" className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">{isEnglish ? 'Loading seat map...' : 'Đang tải sơ đồ ghế...'}</p>
+                ) : seatMapError ? (
+                  <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-400/10 dark:text-rose-200">{isEnglish ? 'Could not load seat map: ' : 'Không tải được sơ đồ ghế: '}{seatMapError}</p>
+                ) : (
+                  <SeatMap
+                    capacity={seatMapCapacity}
+                    reservations={seatReservationsForActivePassenger}
+                    isEnglish={isEnglish}
+                    selectedSeat={activePassenger?.ghe_uu_tien}
+                    lockedTicketClass={activePassenger?.ticketClass}
+                    selectedTicketClass={activePassenger?.ticketClass}
+                    aircraftModel={selectedFlight.dong_may_bay}
+                    onSelectTicketClass={(ticketClass) => updatePassenger(activePassengerIndex, {
+                      ticketClass,
+                      ghe_uu_tien: '',
+                    })}
+                    onSelectSeat={(seat) => updatePassenger(activePassengerIndex, { ghe_uu_tien: seat })}
+                  />
+                )}
+              </div>
+              {activePassenger && (
+                <section aria-live="polite" className="rounded-2xl border border-slate-500 bg-slate-800 p-4 text-slate-100 shadow-sm">
+                  <h4 className={`mb-3 text-sm font-bold ${
+                    activePassenger.ticketClass === 'Thuong gia'
+                      ? 'text-amber-300'
+                      : activePassenger.ticketClass === 'Pho thong dac biet'
+                        ? 'text-teal-300'
+                        : 'text-sky-300'
+                  }`}>
+                    {isEnglish ? `${ticketClassLabel(activePassenger.ticketClass, true)} benefits` : `Quyền lợi ${ticketClassLabel(activePassenger.ticketClass, false)}`}
+                  </h4>
+                  <ul className="grid gap-x-6 gap-y-2 text-xs sm:grid-cols-2">
+                    {SEAT_CLASS_BENEFITS[activePassenger.ticketClass][isEnglish ? 'en' : 'vi'].map((benefit) => (
+                      <li key={benefit} className="flex items-start gap-2">
+                        <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-emerald-300" aria-hidden="true" />
+                        <span>{benefit}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </div>
+            <footer className="flex shrink-0 flex-col gap-3 border-t border-slate-200 bg-white/95 p-3 dark:border-white/10 dark:bg-[#171923]/95 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              <p className="text-sm font-semibold">
+                {isEnglish ? 'Estimated total:' : 'Tổng tiền tạm tính:'} <span className="text-[#a95034] dark:text-[#f0a184]">{formatPrice(estimatedTotal, isEnglish)}</span>
+              </p>
+              <div className="flex gap-2">
+                <button type="button" onClick={closeSeatDialog} className="h-11 flex-1 rounded-xl border border-slate-300 px-4 text-sm font-semibold dark:border-white/15 sm:flex-none">
+                  {isEnglish ? 'Close' : 'Đóng'}
+                </button>
+                <button
+                  type="button"
+                  disabled={!allSeatsSelected || seatMapLoading || Boolean(seatMapError)}
+                  onClick={continueToPassengerDetails}
+                  className="h-11 flex-1 rounded-xl bg-gradient-to-r from-[#bd5b3b] to-[#d8754e] px-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+                >
+                  {isEnglish ? 'Continue' : 'Tiếp tục'}
+                </button>
+              </div>
+            </footer>
+          </section>
+        </>
+      )}
       <footer className="border-t border-slate-200 px-5 py-5 text-center text-xs text-slate-500 dark:border-white/[0.07] dark:text-slate-500">
         {isEnglish ? '5AE Airport · Booking management and support' : '5AE Sân Bay · Hệ thống quản lý và hỗ trợ đặt chỗ'}
       </footer>

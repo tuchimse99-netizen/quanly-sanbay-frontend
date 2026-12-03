@@ -40,9 +40,17 @@ export function PublicBookingChatWidget({ isEnglish }: { isEnglish: boolean }) {
   const [turns, setTurns] = useState<ChatTurn[]>([])
   const [draft, setDraft] = useState('')
   const [isSending, setIsSending] = useState(false)
+  const [isCoolingDown, setIsCoolingDown] = useState(false)
   const [chatError, setChatError] = useState('')
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const chatInputRef = useRef<HTMLTextAreaElement>(null)
+  const submissionLock = useRef(false)
+  const cooldownUntil = useRef(0)
+  const cooldownTimer = useRef<number | null>(null)
+
+  useEffect(() => () => {
+    if (cooldownTimer.current !== null) window.clearTimeout(cooldownTimer.current)
+  }, [])
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -67,8 +75,13 @@ export function PublicBookingChatWidget({ isEnglish }: { isEnglish: boolean }) {
   const submitQuestion = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const question = draft.trim()
-    if (!question || isSending) return
+    if (!question || submissionLock.current || Date.now() < cooldownUntil.current) return
 
+    submissionLock.current = true
+    cooldownUntil.current = Date.now() + 3000
+    setIsCoolingDown(true)
+    if (cooldownTimer.current !== null) window.clearTimeout(cooldownTimer.current)
+    cooldownTimer.current = window.setTimeout(() => setIsCoolingDown(false), 3000)
     const requestMessages = [
       ...turns.slice(-6).map(({ role, content }) => ({ role, content })),
       { role: 'user' as const, content: question },
@@ -91,6 +104,7 @@ export function PublicBookingChatWidget({ isEnglish }: { isEnglish: boolean }) {
     } catch (error) {
       setChatError(getErrorMessage(error))
     } finally {
+      submissionLock.current = false
       setIsSending(false)
     }
   }
@@ -216,7 +230,7 @@ export function PublicBookingChatWidget({ isEnglish }: { isEnglish: boolean }) {
               />
               <button
                 type="submit"
-                disabled={isSending || !draft.trim()}
+                disabled={isSending || isCoolingDown || !draft.trim()}
                 aria-label={isEnglish ? 'Send message' : 'Gửi tin nhắn'}
                 className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 px-4 text-sm font-medium text-white shadow-sm transition hover:from-indigo-700 hover:to-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
               >
