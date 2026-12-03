@@ -170,8 +170,18 @@ export function SeatMap({
         </span>
       </div>
 
-      <div className="mx-auto max-w-3xl overflow-hidden border border-b-0 border-slate-300 bg-gradient-to-b from-slate-100 via-white to-slate-100 px-2 pt-5 dark:border-slate-600 dark:from-slate-800 dark:via-slate-900 dark:to-slate-800 sm:px-5">
-        <div className="max-h-[55vh] space-y-1 overflow-auto border border-b-0 border-slate-300 bg-white/80 px-2 py-3 dark:border-slate-600 dark:bg-slate-950/60 sm:px-4">
+      <div className="space-y-2">
+        <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+          <span>{isEnglish ? 'Front of aircraft' : 'Đầu máy bay'}</span>
+          <span>{isEnglish ? 'Tail' : 'Đuôi máy bay'}</span>
+        </div>
+        <div
+          role="region"
+          aria-label={isEnglish ? 'Seat rows, scroll horizontally to view all rows' : 'Các hàng ghế, cuộn ngang để xem toàn bộ sơ đồ'}
+          tabIndex={0}
+          className="max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-slate-300 bg-gradient-to-r from-slate-100 via-white to-slate-100 px-2 dark:border-slate-600 dark:from-slate-800 dark:via-slate-900 dark:to-slate-800"
+        >
+          <div className="flex w-max min-w-full items-start gap-1 py-3 sm:gap-1.5">
           {rows.map((row, rowIndex) => {
             const firstSeatClass = getSeatClass(row[0], seatCapacity)
             const rowClass = row.every((seat) => getSeatClass(seat, seatCapacity) === firstSeatClass)
@@ -183,26 +193,29 @@ export function SeatMap({
             return (
               <div
                 key={rowIndex}
-                className={`flex min-w-[330px] items-center justify-center gap-1 rounded-lg border px-1 py-1.5 sm:gap-1.5 ${rowClass ? classBands[rowClass] : ''}`}
+                className={`flex w-11 shrink-0 flex-col items-center gap-1 rounded-lg border px-1 py-1.5 ${rowClass ? classBands[rowClass] : ''}`}
               >
-                <span className="w-6 shrink-0 text-right font-mono text-[10px] text-slate-400">{rowIndex + 1}</span>
-                {rowSections.map((sectionSize, sectionIndex) => {
-                  const section = row.slice(columnOffset, columnOffset + sectionSize)
-                  const shouldAddAisle = sectionIndex > 0
-                  columnOffset += sectionSize
-                  return (
-                    <div
-                      key={sectionIndex}
-                      className={`${shouldAddAisle ? 'ml-1.5 sm:ml-3' : ''} flex gap-1 sm:gap-1.5`}
-                    >
-                      {section.map((seat) => renderSeat(seat))}
-                    </div>
-                  )
-                })}
-                <span className="w-6 shrink-0 font-mono text-[10px] text-slate-400">{rowIndex + 1}</span>
+                <span className="font-mono text-[10px] text-slate-400">{rowIndex + 1}</span>
+                <div className="flex flex-col items-center">
+                  {rowSections.map((sectionSize, sectionIndex) => {
+                    const section = row.slice(columnOffset, columnOffset + sectionSize)
+                    const shouldAddAisle = sectionIndex > 0
+                    columnOffset += sectionSize
+                    return (
+                      <div
+                        key={sectionIndex}
+                        className={`flex flex-col gap-1 ${shouldAddAisle ? 'mt-3 border-t border-dashed border-slate-300 pt-3 dark:border-slate-600' : ''}`}
+                      >
+                        {section.map((seat) => renderSeat(seat))}
+                      </div>
+                    )
+                  })}
+                </div>
+                <span className="font-mono text-[10px] text-slate-400">{rowIndex + 1}</span>
               </div>
             )
           })}
+          </div>
         </div>
       </div>
       <p className="text-center text-[11px] leading-5 text-slate-500">
