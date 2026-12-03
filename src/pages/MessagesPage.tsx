@@ -334,8 +334,8 @@ export function AIOperationsChat({ language }: { language: 'en' | 'vi' }) {
               <ol className="mt-1 list-decimal space-y-1 pl-5 text-xs">
                 <li>
                   {isVietnamese
-                    ? <>Trong Render Dashboard, đặt <code className="font-mono">AI_API_KEY</code> làm secret.</>
-                    : <>In the Render Dashboard, set <code className="font-mono">AI_API_KEY</code> as a secret.</>}
+                    ? <>Trong Railway Dashboard, đặt <code className="font-mono">AI_API_KEY</code> làm secret.</>
+                    : <>In the Railway Dashboard, set <code className="font-mono">AI_API_KEY</code> as a secret.</>}
                 </li>
                 <li>
                   {isVietnamese
