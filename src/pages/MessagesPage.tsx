@@ -503,7 +503,7 @@ export function MessagesPage() {
     setIsLoading(true)
     setLoadError('')
     try {
-      const { data } = await api.get<AnnouncementResponse>('/announcement_api.php', { withCredentials: true })
+      const { data } = await api.get<AnnouncementResponse>('/announcement_api.php')
       if (
         data.status !== 'success'
         || !data.data
@@ -567,7 +567,6 @@ export function MessagesPage() {
           noi_dung: content,
           ma_chuyenbay: flightCode || null,
         },
-        { withCredentials: true },
       )
       if (data.status !== 'success') {
         throw new Error(data.message || 'Could not send the message.')
