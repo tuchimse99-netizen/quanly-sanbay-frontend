@@ -101,17 +101,16 @@
   .dark textarea::placeholder { color: #858796; }
 }
 
-.theme-toggle-overlay {
-  position: fixed;
-  z-index: 9999;
-  inset: 0;
-  pointer-events: none;
-  clip-path: circle(0px at var(--theme-toggle-x) var(--theme-toggle-y));
-  animation: theme-toggle-ripple 450ms ease-out forwards;
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 
-@keyframes theme-toggle-ripple {
-  to {
-    clip-path: circle(150vmax at var(--theme-toggle-x) var(--theme-toggle-y));
-  }
+::view-transition-new(root) {
+  z-index: 1;
+}
+
+::view-transition-old(root) {
+  z-index: 0;
 }
