@@ -101,59 +101,17 @@
   .dark textarea::placeholder { color: #858796; }
 }
 
-/* =========================================================
-   HIỆU ỨNG VIEW TRANSITIONS (SIÊU MƯỢT 60FPS)
-   ========================================================= */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-
-/* Khung hình MỚI luôn nằm đè lên khung hình CŨ để xòe tròn ra */
-::view-transition-new(root) {
+.theme-toggle-overlay {
+  position: fixed;
   z-index: 9999;
-}
-
-::view-transition-old(root) {
-  z-index: 1;
-}
-
-.theme-toggle-ripple::after {
-  position: absolute;
-  z-index: 0;
-  inset: -0.75rem;
-  border-radius: 9999px;
-  background: radial-gradient(circle, rgb(217 117 78 / 35%), rgb(201 166 107 / 18%) 48%, transparent 72%);
-  content: "";
-  opacity: 0;
+  inset: 0;
   pointer-events: none;
-  transform: scale(0.2);
-}
-
-.theme-toggle-ripple.is-rippling::after {
-  animation: theme-toggle-ripple 550ms ease-out;
-}
-
-html.theme-toggle-transition-fallback {
-  animation: theme-toggle-transition-fallback 550ms ease-out both;
+  clip-path: circle(0px at var(--theme-toggle-x) var(--theme-toggle-y));
+  animation: theme-toggle-ripple 450ms ease-out forwards;
 }
 
 @keyframes theme-toggle-ripple {
-  0% { opacity: 0.9; transform: scale(0.2); }
-  100% { opacity: 0; transform: scale(1.7); }
-}
-
-@keyframes theme-toggle-transition-fallback {
-  from {
-    clip-path: circle(0 at var(--theme-toggle-x) var(--theme-toggle-y));
-  }
   to {
-    clip-path: circle(200vmax at var(--theme-toggle-x) var(--theme-toggle-y));
+    clip-path: circle(150vmax at var(--theme-toggle-x) var(--theme-toggle-y));
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .theme-toggle-ripple.is-rippling::after { animation: none; }
-  html.theme-toggle-transition-fallback { animation: none; }
 }
