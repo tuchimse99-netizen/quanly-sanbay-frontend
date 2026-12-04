@@ -125,11 +125,11 @@ export function DashboardPage() {
   const [aircraftLoading, setAircraftLoading] = useState(true)
   const [aircraftError, setAircraftError] = useState('')
 
-  const loadDashboard = async (showLoading = true) => {
+  const loadDashboard = async (showLoading = true, skipCache = false) => {
     if (showLoading) setIsLoading(true)
     setLoadError('')
     try {
-      const { data } = await api.get<DashboardResponse>('/dashboard_api.php')
+      const { data } = await api.get<DashboardResponse>('/dashboard_api.php', { skipCache })
       if (data.status !== 'success' || !data.data || !data.data.metrics || !Array.isArray(data.data.upcoming_flights)) {
         throw new Error(data.message || 'API không trả về dữ liệu tổng quan hợp lệ.')
       }
@@ -142,11 +142,11 @@ export function DashboardPage() {
     }
   }
 
-  const loadAircraftSummary = async (showLoading = true) => {
+  const loadAircraftSummary = async (showLoading = true, skipCache = false) => {
     if (showLoading) setAircraftLoading(true)
     setAircraftError('')
     try {
-      const { data } = await api.get<AircraftResponse>('/aircraft_api.php')
+      const { data } = await api.get<AircraftResponse>('/aircraft_api.php', { skipCache })
       if (data.status !== 'success' || !data.data || !Array.isArray(data.data.aircraft)) {
         throw new Error(data.message || 'API không trả về danh sách máy bay hợp lệ.')
       }
@@ -169,8 +169,8 @@ export function DashboardPage() {
     void loadDashboard()
     void loadAircraftSummary()
     const refreshTimer = window.setInterval(() => {
-      void loadDashboard(false)
-      void loadAircraftSummary(false)
+      void loadDashboard(false, true)
+      void loadAircraftSummary(false, true)
     }, 60_000)
     return () => window.clearInterval(refreshTimer)
   }, [])
@@ -226,7 +226,7 @@ export function DashboardPage() {
             type="button"
             variant="secondary"
             icon={<RefreshCw size={15} />}
-            onClick={() => { void loadDashboard(); void loadAircraftSummary() }}
+            onClick={() => { void loadDashboard(true, true); void loadAircraftSummary(true, true) }}
             loading={isLoading || aircraftLoading}
             className="shrink-0 border-white/20 bg-white/10 text-white hover:bg-white/20 dark:border-white/20 dark:bg-white/10 dark:text-white dark:hover:bg-white/20"
           >
@@ -240,7 +240,7 @@ export function DashboardPage() {
           <AlertCircle size={18} className="mt-0.5 shrink-0" />
           <div className="flex-1">
             <p>{isEnglish ? 'Unable to load overview:' : 'Không tải được dữ liệu tổng quan:'} {loadError}</p>
-            <button type="button" className="mt-1 font-semibold underline" onClick={() => void loadDashboard()}>{isEnglish ? 'Try again' : 'Thử lại'}</button>
+            <button type="button" className="mt-1 font-semibold underline" onClick={() => void loadDashboard(true, true)}>{isEnglish ? 'Try again' : 'Thử lại'}</button>
           </div>
         </div>
       )}
@@ -250,7 +250,7 @@ export function DashboardPage() {
           <AlertCircle size={18} className="mt-0.5 shrink-0" />
           <div className="flex-1">
             <p>{isEnglish ? 'Unable to load aircraft count:' : 'Không tải được số liệu máy bay:'} {aircraftError}</p>
-            <button type="button" className="mt-1 font-semibold underline" onClick={() => void loadAircraftSummary()}>{isEnglish ? 'Try again' : 'Thử lại'}</button>
+            <button type="button" className="mt-1 font-semibold underline" onClick={() => void loadAircraftSummary(true, true)}>{isEnglish ? 'Try again' : 'Thử lại'}</button>
           </div>
         </div>
       )}
