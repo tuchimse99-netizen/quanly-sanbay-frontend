@@ -3,6 +3,7 @@ import { Bot, Loader2, MessageCircle, RotateCcw, Send, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '../../lib/api'
+import { sanitizeChatText } from '../../lib/chatText'
 
 type ChatTurn = {
   id: number
@@ -100,7 +101,7 @@ export function PublicBookingChatWidget({ isEnglish }: { isEnglish: boolean }) {
       if (data.status !== 'success' || typeof data.data?.reply !== 'string') {
         throw new Error(data.message || (isEnglish ? 'The assistant returned an invalid response.' : 'Trợ lý chưa trả về câu trả lời hợp lệ.'))
       }
-      setTurns((current) => [...current, { id: Date.now() + 1, role: 'assistant', content: data.data!.reply }])
+      setTurns((current) => [...current, { id: Date.now() + 1, role: 'assistant', content: sanitizeChatText(data.data!.reply) }])
     } catch (error) {
       setChatError(getErrorMessage(error))
     } finally {
@@ -191,7 +192,7 @@ export function PublicBookingChatWidget({ isEnglish }: { isEnglish: boolean }) {
                   <p className={`mb-1 text-[10px] font-semibold tracking-wide opacity-70 ${turn.role === 'user' ? 'uppercase' : ''}`}>
                     {turn.role === 'user' ? (isEnglish ? 'You' : 'Bạn') : 'ChatbotAI'}
                   </p>
-                  <p className="whitespace-pre-wrap break-words">{turn.content}</p>
+                  <p className="whitespace-pre-wrap break-words">{turn.role === 'assistant' ? sanitizeChatText(turn.content) : turn.content}</p>
                 </div>
               </div>
             ))}

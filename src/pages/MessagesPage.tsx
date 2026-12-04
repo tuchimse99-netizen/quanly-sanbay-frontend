@@ -24,6 +24,7 @@ import { Button } from '../components/common/Button'
 import { Modal } from '../components/common/Modal'
 import { PageHeader } from '../components/common/PageHeader'
 import { api } from '../lib/api'
+import { sanitizeChatText } from '../lib/chatText'
 import { useAppStore } from '../store/useAppStore'
 import { hasRequiredRole } from '../auth/AuthProvider'
 
@@ -268,7 +269,7 @@ export function AIOperationsChat({ language }: { language: 'en' | 'vi' }) {
       }
       setTurns((current) => [
         ...current,
-        { id: Date.now() + 1, role: 'assistant', content: data.data!.reply },
+        { id: Date.now() + 1, role: 'assistant', content: sanitizeChatText(data.data!.reply) },
       ])
     } catch (error) {
       setChatError(getErrorMessage(error))
@@ -416,7 +417,7 @@ export function AIOperationsChat({ language }: { language: 'en' | 'vi' }) {
                   <p className={`mb-1 text-[10px] font-semibold tracking-wide opacity-70 ${turn.role === 'user' ? 'uppercase' : ''}`}>
                     {turn.role === 'user' ? (isVietnamese ? 'Bạn' : 'You') : 'ChatbotAI'}
                   </p>
-                  <p className="whitespace-pre-wrap break-words">{turn.content}</p>
+                  <p className="whitespace-pre-wrap break-words">{turn.role === 'assistant' ? sanitizeChatText(turn.content) : turn.content}</p>
                 </div>
               </div>
             ))}
