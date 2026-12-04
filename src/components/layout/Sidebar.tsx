@@ -21,6 +21,7 @@ import { useAppStore } from '../../store/useAppStore'
 import { useState, useEffect } from 'react'
 import { api } from '../../lib/api'
 import { hasRequiredRole, useAuth } from '../../auth/AuthProvider'
+import { ThemeToggleButton } from '../common/ThemeToggleButton'
 
 const navigation = [
   { name: { en: 'Dashboard', vi: 'Tổng quan' }, href: '/dashboard', icon: LayoutDashboard, roles: ['Administrator', 'Nhân viên'], badgeKey: null },
@@ -39,7 +40,7 @@ const navigation = [
 ]
 
 export function Sidebar() {
-  const { language, addToast, mobileMenuOpen, setMobileMenuOpen } = useAppStore()
+  const { theme, toggleTheme, language, addToast, mobileMenuOpen, setMobileMenuOpen } = useAppStore()
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
   const [isCollapsed, setIsCollapsed] = useState(() => localStorage.getItem('sidebar_collapsed') === 'true')
@@ -287,6 +288,15 @@ export function Sidebar() {
 
       {/* Đăng xuất Footer */}
       <div className={`relative z-10 border-t border-[#e8dfd6] bg-white/45 backdrop-blur-sm dark:border-white/[0.08] dark:bg-black/10 ${isCollapsed ? 'p-2 md:px-2' : 'p-3.5'}`}>
+        <div className="mb-2 flex items-center justify-between rounded-xl px-3.5 py-2 text-sm font-medium text-slate-600 md:hidden dark:text-slate-300">
+          <span>{language === 'vi' ? 'Chế độ sáng / tối' : 'Light / dark mode'}</span>
+          <ThemeToggleButton
+            theme={theme}
+            onToggle={toggleTheme}
+            ariaLabel={language === 'vi' ? 'Chuyển chế độ Sáng / Tối' : 'Toggle light / dark mode'}
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#e8dfd6] bg-white/65 text-slate-600 shadow-sm transition-all hover:border-[#c9a66b]/50 hover:bg-[#fffaf1] dark:border-white/10 dark:bg-white/[0.045] dark:text-slate-300 dark:hover:border-[#c9a66b]/40 dark:hover:bg-white/[0.08]"
+          />
+        </div>
         <button
           onClick={handleLogout}
           type="button"

@@ -16,41 +16,71 @@ export function ThemeToggleButton({ theme, ariaLabel, onToggle, className }: The
 
   useEffect(() => () => {
     if (rippleTimer.current !== null) window.clearTimeout(rippleTimer.current)
+    document.documentElement.classList.remove('theme-toggle-transition-fallback')
+    document.documentElement.style.removeProperty('--theme-toggle-x')
+    document.documentElement.style.removeProperty('--theme-toggle-y')
   }, [])
 
   const handleToggle = (event: React.MouseEvent<HTMLButtonElement>) => {
     if (rippleTimer.current !== null) window.clearTimeout(rippleTimer.current)
+    const root = document.documentElement
+    root.classList.remove('theme-toggle-transition-fallback')
+    root.style.removeProperty('--theme-toggle-x')
+    root.style.removeProperty('--theme-toggle-y')
     setIsRippling(true)
-    rippleTimer.current = window.setTimeout(() => setIsRippling(false), 550)
+    rippleTimer.current = window.setTimeout(() => {
+      setIsRippling(false)
+      root.classList.remove('theme-toggle-transition-fallback')
+      root.style.removeProperty('--theme-toggle-x')
+      root.style.removeProperty('--theme-toggle-y')
+    }, 550)
 
-    if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       onToggle()
       return
     }
 
     const bounds = event.currentTarget.getBoundingClientRect()
-    const x = event.clientX || bounds.left + bounds.width / 2
-    const y = event.clientY || bounds.top + bounds.height / 2
+    const x = bounds.left + bounds.width / 2
+    const y = bounds.top + bounds.height / 2
     const endRadius = Math.hypot(
       Math.max(x, window.innerWidth - x),
       Math.max(y, window.innerHeight - y),
     )
-    const transition = document.startViewTransition(() => flushSync(onToggle))
-    transition.ready.then(() => {
-      document.documentElement.animate(
-        {
-          clipPath: [
-            `circle(0px at ${x}px ${y}px)`,
-            `circle(${endRadius}px at ${x}px ${y}px)`,
-          ],
-        },
-        {
-          duration: 400,
-          easing: 'ease-out',
-          pseudoElement: '::view-transition-new(root)',
-        },
-      )
-    })
+    const startFallbackAnimation = () => {
+      root.style.setProperty('--theme-toggle-x', `${x}px`)
+      root.style.setProperty('--theme-toggle-y', `${y}px`)
+      void root.offsetWidth
+      root.classList.add('theme-toggle-transition-fallback')
+    }
+
+    if (!document.startViewTransition) {
+      onToggle()
+      startFallbackAnimation()
+      return
+    }
+
+    try {
+      const transition = document.startViewTransition(() => flushSync(onToggle))
+      void transition.ready.then(() => {
+        root.animate(
+          {
+            clipPath: [
+              `circle(0px at ${x}px ${y}px)`,
+              `circle(${endRadius}px at ${x}px ${y}px)`,
+            ],
+          },
+          {
+            duration: 400,
+            easing: 'ease-out',
+            pseudoElement: '::view-transition-new(root)',
+          },
+        )
+      }).catch(startFallbackAnimation)
+    } catch {
+      onToggle()
+      startFallbackAnimation()
+    }
   }
 
   return (

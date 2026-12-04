@@ -135,11 +135,25 @@
   animation: theme-toggle-ripple 550ms ease-out;
 }
 
+html.theme-toggle-transition-fallback {
+  animation: theme-toggle-transition-fallback 550ms ease-out both;
+}
+
 @keyframes theme-toggle-ripple {
   0% { opacity: 0.9; transform: scale(0.2); }
   100% { opacity: 0; transform: scale(1.7); }
 }
 
+@keyframes theme-toggle-transition-fallback {
+  from {
+    clip-path: circle(0 at var(--theme-toggle-x) var(--theme-toggle-y));
+  }
+  to {
+    clip-path: circle(200vmax at var(--theme-toggle-x) var(--theme-toggle-y));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .theme-toggle-ripple.is-rippling::after { animation: none; }
+  html.theme-toggle-transition-fallback { animation: none; }
 }
