@@ -56,6 +56,27 @@ const blankForm: StaffForm = {
   ten_dang_nhap: '',
   mat_khau: '',
 }
+const STAFF_SHIFTS = [
+  'Ca sáng (06:00 - 14:00)',
+  'Ca chiều (14:00 - 22:00)',
+  'Ca đêm (22:00 - 06:00)',
+  'Hành chính (08:00 - 17:00)',
+] as const
+const STAFF_SHIFT_LABELS_EN: Record<typeof STAFF_SHIFTS[number], string> = {
+  'Ca sáng (06:00 - 14:00)': 'Morning (06:00 - 14:00)',
+  'Ca chiều (14:00 - 22:00)': 'Afternoon (14:00 - 22:00)',
+  'Ca đêm (22:00 - 06:00)': 'Night (22:00 - 06:00)',
+  'Hành chính (08:00 - 17:00)': 'Administrative (08:00 - 17:00)',
+}
+
+function normalizeStaffShift(value: string): string {
+  const normalized = value.trim().toLocaleLowerCase('vi')
+  if (normalized.includes('sáng') || normalized.includes('sang')) return STAFF_SHIFTS[0]
+  if (normalized.includes('chiều') || normalized.includes('chieu')) return STAFF_SHIFTS[1]
+  if (normalized.includes('đêm') || normalized.includes('dem')) return STAFF_SHIFTS[2]
+  if (normalized.includes('hành chính') || normalized.includes('hanh chinh')) return STAFF_SHIFTS[3]
+  return value
+}
 
 function errorMessage(error: unknown): string {
   if (axios.isAxiosError<{ message?: string }>(error)) {
@@ -143,7 +164,7 @@ export function StaffPage() {
     setForm({
       ho_ten: member.ho_ten,
       chuc_vu: member.chuc_vu,
-      ca_truc: member.ca_truc,
+      ca_truc: normalizeStaffShift(member.ca_truc),
       sdt: member.sdt ?? '',
       anh_the: member.anh_the,
       trang_thai: member.trang_thai,
@@ -454,7 +475,13 @@ export function StaffPage() {
           </label>
           <label className="block text-sm font-medium">
             {isEnglish ? 'Shift' : 'Ca trực'}
-            <input required maxLength={50} value={form.ca_truc} onChange={(event) => setForm({ ...form, ca_truc: event.target.value })} placeholder={isEnglish ? 'e.g. Morning (06:00 - 14:00)' : 'VD: Ca sáng (06:00 - 14:00)'} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800" />
+            <select required value={form.ca_truc} onChange={(event) => setForm({ ...form, ca_truc: event.target.value })} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800">
+              <option value="">{isEnglish ? 'Select a shift' : 'Chọn ca trực'}</option>
+              {form.ca_truc && !STAFF_SHIFTS.some((shift) => shift === form.ca_truc) && (
+                <option value={form.ca_truc}>{isEnglish ? `Keep existing shift: ${form.ca_truc}` : `Giữ ca hiện tại: ${form.ca_truc}`}</option>
+              )}
+              {STAFF_SHIFTS.map((shift) => <option key={shift} value={shift}>{isEnglish ? STAFF_SHIFT_LABELS_EN[shift] : shift}</option>)}
+            </select>
           </label>
           <label className="block text-sm font-medium">
             {isEnglish ? 'Phone number' : 'Số điện thoại'}

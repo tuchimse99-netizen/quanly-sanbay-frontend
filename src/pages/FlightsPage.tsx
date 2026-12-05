@@ -20,7 +20,21 @@ import type { Aircraft, AircraftStatus, Airline, Flight, FlightScheduleStatus, F
 import { useAppStore } from '../store/useAppStore'
 import { hasRequiredRole, useAuth } from '../auth/AuthProvider'
 
-type FlightForm = Omit<Flight, 'id' | 'hang_hang_khong' | 'ma_cong' | 'ma_duong_bang' | 'may_bay_id' | 'trang_thai'> & { ma_hang: string; may_bay_id: string; ma_cong: string; ma_duong_bang: string; trang_thai: FlightScheduleStatus }
+type FlightDateTimeField = 'gio_khoihanh' | 'gio_hacanh'
+type FlightDateTimePart = 'date' | 'hour' | 'minute'
+type FlightForm = Omit<Flight, 'id' | 'hang_hang_khong' | 'ma_cong' | 'ma_duong_bang' | 'may_bay_id' | 'trang_thai' | 'gio_khoihanh' | 'gio_hacanh' | 'is_last_minute_discount' | 'discount_percent' | 'original_prices' | 'discounted_prices'> & {
+  ma_hang: string
+  may_bay_id: string
+  ma_cong: string
+  ma_duong_bang: string
+  trang_thai: FlightScheduleStatus
+  gio_khoihanh_ngay: string
+  gio_khoihanh_gio: string
+  gio_khoihanh_phut: string
+  gio_hacanh_ngay: string
+  gio_hacanh_gio: string
+  gio_hacanh_phut: string
+}
 type FlightResponse = {
   status: 'success' | 'error'
   data?: Flight[]
@@ -57,13 +71,19 @@ const blankFlight: FlightForm = {
   ma_hang: '',
   diem_di: '',
   diem_den: '',
-  gio_khoihanh: '',
-  gio_hacanh: '',
+  gio_khoihanh_ngay: '',
+  gio_khoihanh_gio: '',
+  gio_khoihanh_phut: '',
+  gio_hacanh_ngay: '',
+  gio_hacanh_gio: '',
+  gio_hacanh_phut: '',
   may_bay_id: '',
   ma_cong: '',
   ma_duong_bang: '',
   trang_thai: 'Dung gio',
 }
+const FLIGHT_HOURS = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0'))
+const FLIGHT_MINUTES = Array.from({ length: 12 }, (_, minute) => String(minute * 5).padStart(2, '0'))
 
 function getErrorMessage(error: unknown): string {
   if (axios.isAxiosError<{ message?: string }>(error)) {
@@ -73,12 +93,64 @@ function getErrorMessage(error: unknown): string {
   return 'Đã xảy ra lỗi không xác định.'
 }
 
-function toDateTimeInput(value: string): string {
-  return value.replace(' ', 'T').slice(0, 16)
+function splitDateTimeInput(value: string): { date: string; hour: string; minute: string } {
+  const [date = '', time = ''] = value.replace(' ', 'T').slice(0, 16).split('T')
+  return { date, hour: time.slice(0, 2), minute: time.slice(3, 5) }
+}
+
+function composeDateTime(date: string, hour: string, minute: string): string {
+  return date && hour && minute ? `${date}T${hour}:${minute}` : ''
+}
+
+function addTwoHours(value: string): string {
+  const dateTime = new Date(`${value}:00Z`)
+  if (Number.isNaN(dateTime.getTime())) return ''
+  dateTime.setUTCHours(dateTime.getUTCHours() + 2)
+  return dateTime.toISOString().slice(0, 16)
 }
 
 function toSqlDateTime(value: string): string {
   return `${value.slice(0, 16).replace('T', ' ')}:00`
+}
+
+type FlightDateTimePickerProps = {
+  label: string
+  date: string
+  hour: string
+  minute: string
+  isEnglish: boolean
+  onChange: (part: FlightDateTimePart, value: string) => void
+}
+
+function FlightDateTimePicker({ label, date, hour, minute, isEnglish, onChange }: FlightDateTimePickerProps) {
+  return (
+    <fieldset className="block text-sm font-medium">
+      <legend>{label}</legend>
+      <div className="mt-1 grid grid-cols-3 gap-2">
+        <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+          {isEnglish ? 'Date' : 'Ngày'}
+          <input required type="date" value={date} onChange={(event) => onChange('date', event.target.value)} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+        </label>
+        <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+          {isEnglish ? 'Hour' : 'Giờ'}
+          <select required value={hour} onChange={(event) => onChange('hour', event.target.value)} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+            <option value="">{isEnglish ? 'Hour' : 'Giờ'}</option>
+            {FLIGHT_HOURS.map((value) => <option key={value} value={value}>{value}</option>)}
+          </select>
+        </label>
+        <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+          {isEnglish ? 'Minute' : 'Phút'}
+          <select required value={minute} onChange={(event) => onChange('minute', event.target.value)} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+            <option value="">{isEnglish ? 'Minute' : 'Phút'}</option>
+            {minute && !FLIGHT_MINUTES.includes(minute) && (
+              <option value={minute}>{isEnglish ? `${minute} (current)` : `${minute} (hiện tại)`}</option>
+            )}
+            {FLIGHT_MINUTES.map((value) => <option key={value} value={value}>{value}</option>)}
+          </select>
+        </label>
+      </div>
+    </fieldset>
+  )
 }
 
 function aircraftStatusLabel(status: AircraftStatus, isEnglish: boolean): string {
@@ -251,6 +323,31 @@ export function FlightsPage() {
   const selectedAirline = findAirline(airlines, editing.ma_hang)
   const isKnownAirport = (value: string) => domesticAirports.some((airport) => airportValue(airport) === value)
 
+  const updateDateTimePart = (field: FlightDateTimeField, part: FlightDateTimePart, value: string) => {
+    setEditing((current) => {
+      const next = { ...current }
+      if (field === 'gio_khoihanh') {
+        if (part === 'date') next.gio_khoihanh_ngay = value
+        if (part === 'hour') next.gio_khoihanh_gio = value
+        if (part === 'minute') next.gio_khoihanh_phut = value
+      } else {
+        if (part === 'date') next.gio_hacanh_ngay = value
+        if (part === 'hour') next.gio_hacanh_gio = value
+        if (part === 'minute') next.gio_hacanh_phut = value
+      }
+
+      const arrivalIsEmpty = !next.gio_hacanh_ngay && !next.gio_hacanh_gio && !next.gio_hacanh_phut
+      const departure = composeDateTime(next.gio_khoihanh_ngay, next.gio_khoihanh_gio, next.gio_khoihanh_phut)
+      if (field === 'gio_khoihanh' && editingId === null && arrivalIsEmpty && departure) {
+        const arrival = splitDateTimeInput(addTwoHours(departure))
+        next.gio_hacanh_ngay = arrival.date
+        next.gio_hacanh_gio = arrival.hour
+        next.gio_hacanh_phut = arrival.minute
+      }
+      return next
+    })
+  }
+
   const openAddModal = () => {
     setEditing({ ...blankFlight })
     setEditingId(null)
@@ -258,13 +355,19 @@ export function FlightsPage() {
   }
 
   const openEditModal = (flight: Flight) => {
+    const departure = splitDateTimeInput(flight.gio_khoihanh)
+    const arrival = splitDateTimeInput(flight.gio_hacanh)
     setEditing({
       ma_chuyenbay: flight.ma_chuyenbay,
       ma_hang: flight.ma_hang ?? '',
       diem_di: normalizeAirportValue(flight.diem_di),
       diem_den: normalizeAirportValue(flight.diem_den),
-      gio_khoihanh: toDateTimeInput(flight.gio_khoihanh),
-      gio_hacanh: toDateTimeInput(flight.gio_hacanh),
+      gio_khoihanh_ngay: departure.date,
+      gio_khoihanh_gio: departure.hour,
+      gio_khoihanh_phut: departure.minute,
+      gio_hacanh_ngay: arrival.date,
+      gio_hacanh_gio: arrival.hour,
+      gio_hacanh_phut: arrival.minute,
       may_bay_id: flight.may_bay_id ? String(flight.may_bay_id) : '',
       ma_cong: flight.ma_cong ?? '',
       ma_duong_bang: flight.ma_duong_bang ?? '',
@@ -278,7 +381,13 @@ export function FlightsPage() {
     event.preventDefault()
     if (isSaving) return
 
-    if (new Date(editing.gio_hacanh) <= new Date(editing.gio_khoihanh)) {
+    const departure = composeDateTime(editing.gio_khoihanh_ngay, editing.gio_khoihanh_gio, editing.gio_khoihanh_phut)
+    const arrival = composeDateTime(editing.gio_hacanh_ngay, editing.gio_hacanh_gio, editing.gio_hacanh_phut)
+    if (!departure || !arrival) {
+      addToast(isEnglish ? 'Select the date, hour, and minute for both times.' : 'Vui lòng chọn đủ ngày, giờ và phút cho cả hai mốc thời gian.', 'error')
+      return
+    }
+    if (new Date(arrival) <= new Date(departure)) {
       addToast(isEnglish ? 'Arrival time must be after departure time.' : 'Giờ hạ cánh phải sau giờ khởi hành.', 'error')
       return
     }
@@ -292,16 +401,16 @@ export function FlightsPage() {
       const payload = {
         action: editingId === null ? 'create' : 'update',
         ...(editingId === null ? {} : { id: editingId }),
-        ...editing,
         ma_chuyenbay: editing.ma_chuyenbay.trim(),
         ma_hang: editing.ma_hang,
         diem_di: editing.diem_di.trim(),
         diem_den: editing.diem_den.trim(),
-        gio_khoihanh: toSqlDateTime(editing.gio_khoihanh),
-        gio_hacanh: toSqlDateTime(editing.gio_hacanh),
+        gio_khoihanh: toSqlDateTime(departure),
+        gio_hacanh: toSqlDateTime(arrival),
         may_bay_id: editing.may_bay_id ? Number(editing.may_bay_id) : null,
         ma_cong: editing.ma_cong.trim() || null,
         ma_duong_bang: editing.ma_duong_bang.trim() || null,
+        trang_thai: editing.trang_thai,
       }
       const { data } = await api.post<MutationResponse>('/flight_api.php', payload)
       if (data.status !== 'success') {
@@ -678,14 +787,22 @@ export function FlightsPage() {
             </label>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block text-sm font-medium">
-              {isEnglish ? 'Departure time' : 'Giờ khởi hành'}
-              <input required type="datetime-local" value={editing.gio_khoihanh} onChange={(event) => setEditing({ ...editing, gio_khoihanh: event.target.value })} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800" />
-            </label>
-            <label className="block text-sm font-medium">
-              {isEnglish ? 'Arrival time' : 'Giờ hạ cánh'}
-              <input required type="datetime-local" value={editing.gio_hacanh} onChange={(event) => setEditing({ ...editing, gio_hacanh: event.target.value })} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800" />
-            </label>
+            <FlightDateTimePicker
+              label={isEnglish ? 'Departure time' : 'Giờ khởi hành'}
+              date={editing.gio_khoihanh_ngay}
+              hour={editing.gio_khoihanh_gio}
+              minute={editing.gio_khoihanh_phut}
+              isEnglish={isEnglish}
+              onChange={(part, value) => updateDateTimePart('gio_khoihanh', part, value)}
+            />
+            <FlightDateTimePicker
+              label={isEnglish ? 'Arrival time' : 'Giờ hạ cánh'}
+              date={editing.gio_hacanh_ngay}
+              hour={editing.gio_hacanh_gio}
+              minute={editing.gio_hacanh_phut}
+              isEnglish={isEnglish}
+              onChange={(part, value) => updateDateTimePart('gio_hacanh', part, value)}
+            />
           </div>
           <label className="block text-sm font-medium">
             {isEnglish ? 'Assigned aircraft' : 'Máy bay thực hiện'}
