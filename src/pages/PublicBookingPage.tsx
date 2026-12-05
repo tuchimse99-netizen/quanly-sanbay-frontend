@@ -656,9 +656,16 @@ export function PublicBookingPage() {
                   ? `Your request for ${confirmationPassengerCount} passenger${confirmationPassengerCount === 1 ? '' : 's'} is awaiting staff confirmation. Reference:`
                   : `Yêu cầu cho ${confirmationPassengerCount} hành khách đang chờ nhân viên xác nhận chỗ. Mã yêu cầu:`}
               </p>
-              <p className="mx-auto mt-5 w-fit rounded-xl border border-[#d8754e]/30 bg-[#d8754e]/10 px-5 py-3 font-mono text-lg font-bold tracking-widest text-[#f0a184]">
-                {confirmationCode}
-              </p>
+              <div className="mx-auto mt-5 flex w-fit flex-wrap items-center justify-center gap-2">
+                <p className="rounded-xl border border-[#d8754e]/30 bg-[#d8754e]/10 px-5 py-3 font-mono text-lg font-bold tracking-widest text-[#f0a184]">
+                  {confirmationCode}
+                </p>
+                <span className="rounded-full bg-slate-100 px-3 py-2 text-xs font-semibold dark:bg-white/[0.07]">
+                  {confirmationPassengerCount === 1
+                    ? (isEnglish ? 'Individual (1 passenger)' : 'Khách lẻ (1 hành khách)')
+                    : (isEnglish ? `Group booking (${confirmationPassengerCount} passengers)` : `Đặt nhóm (${confirmationPassengerCount} hành khách)`)}
+                </span>
+              </div>
               <button type="button" onClick={() => { setConfirmationCode(''); setHasSearched(false); setSearch(blankSearch()); setDefaultTicketClass('Pho thong') }} className="mt-7 text-sm font-semibold text-[#e79070] hover:text-[#f5b397]">
                 {isEnglish ? 'Search another flight' : 'Tìm chuyến khác'}
               </button>

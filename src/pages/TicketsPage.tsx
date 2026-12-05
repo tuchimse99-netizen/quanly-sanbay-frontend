@@ -334,9 +334,10 @@ export function TicketsPage() {
 
   const reviewBookingRequest = async (action: 'approve' | 'reject', group: BookingRequestGroup) => {
     if (isReviewingRequest) return
+    const isSinglePassenger = group.passengers.length === 1
     if (action === 'reject' && !window.confirm(isEnglish
-      ? `Reject booking request ${group.code} for all ${group.passengers.length} passengers?${group.phuong_thuc_thanh_toan === 'Chuyen khoan QR' ? ' If funds arrived, arrange a refund separately.' : ''}`
-      : `Từ chối yêu cầu ${group.code} cho cả ${group.passengers.length} hành khách?${group.phuong_thuc_thanh_toan === 'Chuyen khoan QR' ? ' Nếu tiền đã vào tài khoản, cần xử lý hoàn tiền riêng.' : ''}`)) return
+      ? `${isSinglePassenger ? 'Reject booking request' : `Reject booking request ${group.passengers.length}-passenger group`} ${group.code}?${group.phuong_thuc_thanh_toan === 'Chuyen khoan QR' ? ' If funds arrived, arrange a refund separately.' : ''}`
+      : `${isSinglePassenger ? 'Từ chối yêu cầu đặt vé' : `Từ chối yêu cầu nhóm ${group.passengers.length} hành khách`} ${group.code}?${group.phuong_thuc_thanh_toan === 'Chuyen khoan QR' ? ' Nếu tiền đã vào tài khoản, cần xử lý hoàn tiền riêng.' : ''}`)) return
 
     setIsReviewingRequest(true)
     try {
@@ -435,8 +436,8 @@ export function TicketsPage() {
             <h2 className="font-semibold">{isEnglish ? 'Online booking requests' : 'Yêu cầu đặt vé trực tuyến'}</h2>
             <p className="mt-1 text-xs text-slate-500">
               {isEnglish
-                ? `${pendingBookingRequests.length} group requests awaiting confirmation. Transfer payments are verified at airport check-in.`
-                : `${pendingBookingRequests.length} yêu cầu nhóm đang chờ. Khoản chuyển khoản được đối chiếu tại quầy check-in sân bay.`}
+                ? `${pendingBookingRequests.length} booking requests awaiting confirmation. Transfer payments are verified at airport check-in.`
+                : `${pendingBookingRequests.length} yêu cầu đặt vé đang chờ. Khoản chuyển khoản được đối chiếu tại quầy check-in sân bay.`}
             </p>
           </div>
           <Button type="button" variant="secondary" size="sm" icon={<RefreshCw size={14} />} onClick={() => void loadBookingRequests()}>
@@ -458,7 +459,11 @@ export function TicketsPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-sm font-bold text-[#a95034] dark:text-[#e79070]">{group.code}</span>
                     <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold dark:bg-white/[0.07]">{group.ma_chuyenbay}</span>
-                    <span className="text-xs text-slate-500">{group.passengers.length} {isEnglish ? 'passengers' : 'hành khách'}</span>
+                    <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold dark:bg-white/[0.07]">
+                      {group.passengers.length === 1
+                        ? (isEnglish ? 'Individual (1 passenger)' : 'Khách lẻ (1 hành khách)')
+                        : (isEnglish ? `Group booking (${group.passengers.length} passengers)` : `Đặt nhóm (${group.passengers.length} hành khách)`)}
+                    </span>
                   </div>
                   <p className="mt-1 text-xs text-slate-500">
                     {isEnglish ? 'Payment' : 'Thanh toán'}: {paymentLabel(group.phuong_thuc_thanh_toan, isEnglish)}
@@ -495,10 +500,14 @@ export function TicketsPage() {
                 </div>
                 <div className="flex shrink-0 gap-2">
                   <Button type="button" size="sm" icon={<Check size={15} />} onClick={() => openRequestApproval(group)}>
-                    {isEnglish ? 'Confirm group & issue tickets' : 'Xác nhận nhóm, tạo vé'}
+                    {group.passengers.length === 1
+                      ? (isEnglish ? 'Confirm, issue ticket' : 'Xác nhận, tạo vé')
+                      : (isEnglish ? 'Confirm group & issue tickets' : 'Xác nhận nhóm, tạo vé')}
                   </Button>
                   <Button type="button" size="sm" variant="secondary" disabled={isReviewingRequest} onClick={() => void reviewBookingRequest('reject', group)}>
-                    {isEnglish ? 'Reject group' : 'Từ chối nhóm'}
+                    {group.passengers.length === 1
+                      ? (isEnglish ? 'Reject request' : 'Từ chối yêu cầu')
+                      : (isEnglish ? 'Reject group' : 'Từ chối nhóm')}
                   </Button>
                 </div>
               </article>
@@ -830,7 +839,9 @@ export function TicketsPage() {
       <Modal
         open={reviewingGroup !== null}
         onClose={() => { if (!isReviewingRequest) setReviewingGroup(null) }}
-        title={isEnglish ? 'Confirm group booking' : 'Xác nhận yêu cầu đặt nhóm'}
+        title={reviewingGroup?.passengers.length === 1
+          ? (isEnglish ? 'Confirm booking request' : 'Xác nhận yêu cầu đặt vé')
+          : (isEnglish ? 'Confirm group booking' : 'Xác nhận yêu cầu đặt nhóm')}
         description={isEnglish
           ? 'Check a distinct available seat for every passenger. Pending bank transfers are verified at airport check-in.'
           : 'Kiểm tra ghế riêng còn trống cho từng hành khách. Khoản chuyển khoản đang chờ sẽ được đối chiếu tại quầy check-in.'}
@@ -898,8 +909,8 @@ export function TicketsPage() {
                   : 'Khoản chuyển khoản chưa được ngân hàng xác nhận. Nhân viên cần đối chiếu tiền thực nhận tại quầy check-in.')
                 : reviewingGroup.trang_thai_thanh_toan === 'Da thanh toan'
                   ? (isEnglish
-                    ? 'Payment was already recorded. Confirming the group only assigns seats and issues tickets.'
-                    : 'Khoản thanh toán đã được ghi nhận. Xác nhận nhóm sẽ gán ghế và tạo vé.')
+                    ? `Payment was already recorded. Confirming ${reviewingGroup.passengers.length === 1 ? 'the booking' : 'the group'} only assigns seats and issues tickets.`
+                    : `Khoản thanh toán đã được ghi nhận. Xác nhận ${reviewingGroup.passengers.length === 1 ? 'yêu cầu' : 'nhóm'} sẽ gán ghế và tạo vé.`)
                   : reviewingGroup.trang_thai_thanh_toan === 'Cho xac nhan'
                     ? (isEnglish
                       ? 'The transfer is still pending verification. Tickets will retain a pending payment until staff confirms the received funds at check-in.'
@@ -910,7 +921,11 @@ export function TicketsPage() {
             </p>
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="secondary" disabled={isReviewingRequest} onClick={() => setReviewingGroup(null)}>{isEnglish ? 'Cancel' : 'Hủy'}</Button>
-              <Button type="submit" loading={isReviewingRequest} disabled={!allGroupSeatsSelected}>{isEnglish ? `Confirm ${reviewingGroup.passengers.length} passengers` : `Xác nhận ${reviewingGroup.passengers.length} hành khách`}</Button>
+              <Button type="submit" loading={isReviewingRequest} disabled={!allGroupSeatsSelected}>
+                {reviewingGroup.passengers.length === 1
+                  ? (isEnglish ? 'Confirm, issue ticket' : 'Xác nhận, tạo vé')
+                  : (isEnglish ? `Confirm group (${reviewingGroup.passengers.length})` : 'Xác nhận nhóm, tạo vé')}
+              </Button>
             </div>
           </form>
         )}

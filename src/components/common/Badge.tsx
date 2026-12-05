@@ -26,7 +26,7 @@ const styles: Record<string, string> = {
   'Chưa tiếp nhận': 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400',
   'Đã tiếp nhận': 'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400',
   'Đã lên máy bay': 'bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-400',
-  'Đã giao khách': 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400',
+  'Đã hoàn thành chuyến bay': 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400',
   'Thất lạc': 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400',
   'Hủy': 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400',
   Ready: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400',

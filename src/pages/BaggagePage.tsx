@@ -14,7 +14,7 @@ import { useAppStore } from '../store/useAppStore'
 import type { Ticket } from '../types'
 
 type BaggageType = 'Ky gui' | 'Xach tay'
-type BaggageStatus = 'Chua tiep nhan' | 'Da tiep nhan' | 'Da len may bay' | 'Da giao khach' | 'That lac'
+type BaggageStatus = 'Chua tiep nhan' | 'Da tiep nhan' | 'Da len may bay' | 'Da hoan thanh chuyen bay' | 'That lac'
 type Baggage = {
   id: number
   ma_hanh_ly: string
@@ -53,26 +53,26 @@ const blankForm: BaggageForm = {
   trang_thai: 'Chua tiep nhan',
   ghi_chu: '',
 }
-const baggageStatuses: BaggageStatus[] = ['Chua tiep nhan', 'Da tiep nhan', 'Da len may bay', 'Da giao khach', 'That lac']
+const baggageStatuses: BaggageStatus[] = ['Chua tiep nhan', 'Da tiep nhan', 'Da len may bay', 'Da hoan thanh chuyen bay', 'That lac']
 const allowedBaggageTransitions: Record<BaggageStatus, BaggageStatus[]> = {
   'Chua tiep nhan': ['Da tiep nhan', 'That lac'],
   'Da tiep nhan': ['Da len may bay', 'That lac'],
-  'Da len may bay': ['Da giao khach', 'That lac'],
-  'Da giao khach': [],
+  'Da len may bay': ['Da hoan thanh chuyen bay', 'That lac'],
+  'Da hoan thanh chuyen bay': [],
   'That lac': ['Da tiep nhan'],
 }
 const nextBaggageStatus: Record<BaggageStatus, BaggageStatus | null> = {
   'Chua tiep nhan': 'Da tiep nhan',
   'Da tiep nhan': 'Da len may bay',
-  'Da len may bay': 'Da giao khach',
-  'Da giao khach': null,
+  'Da len may bay': 'Da hoan thanh chuyen bay',
+  'Da hoan thanh chuyen bay': null,
   'That lac': 'Da tiep nhan',
 }
 const emptyStatusCounts: Record<BaggageStatus, number> = {
   'Chua tiep nhan': 0,
   'Da tiep nhan': 0,
   'Da len may bay': 0,
-  'Da giao khach': 0,
+  'Da hoan thanh chuyen bay': 0,
   'That lac': 0,
 }
 
@@ -88,7 +88,7 @@ function statusLabel(status: BaggageStatus, isEnglish: boolean): string {
     'Chua tiep nhan': { vi: 'Chưa tiếp nhận', en: 'Not received' },
     'Da tiep nhan': { vi: 'Đã tiếp nhận', en: 'Received' },
     'Da len may bay': { vi: 'Đã lên máy bay', en: 'Loaded' },
-    'Da giao khach': { vi: 'Đã giao khách', en: 'Delivered' },
+    'Da hoan thanh chuyen bay': { vi: 'Đã hoàn thành chuyến bay', en: 'Flight completed' },
     'That lac': { vi: 'Thất lạc', en: 'Lost' },
   }
   return labels[status][isEnglish ? 'en' : 'vi']
@@ -249,6 +249,12 @@ export function BaggagePage() {
   const advanceStatus = async (item: Baggage) => {
     const nextStatus = nextBaggageStatus[item.trang_thai]
     if (!nextStatus || updatingStatusId !== null) return
+    if (nextStatus === 'Da len may bay' && item.trang_thai_ve !== 'Da check-in') {
+      addToast(isEnglish
+        ? 'Baggage can only be loaded after its ticket has checked in.'
+        : 'Chỉ được đưa hành lý lên máy bay khi vé tương ứng đã check-in.', 'error')
+      return
+    }
     setUpdatingStatusId(item.id)
     try {
       const { data } = await api.post<MutationResponse>('/baggage_api.php', {
@@ -291,6 +297,9 @@ export function BaggagePage() {
     && checkedWeightAfterSave > baggageAllowance + 0.000001
   const editableStatuses = editingBaggage
     ? [editingBaggage.trang_thai, ...allowedBaggageTransitions[editingBaggage.trang_thai]]
+      .filter((status) => status !== 'Da len may bay'
+        || status === editingBaggage.trang_thai
+        || (selectedTicket?.trang_thai ?? editingBaggage.trang_thai_ve) === 'Da check-in')
     : []
 
   return (

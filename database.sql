@@ -215,7 +215,7 @@ CREATE TABLE `hanh_ly` (
   `ve_maybay_id` int(11) NOT NULL,
   `loai` enum('Ky gui','Xach tay') NOT NULL,
   `trong_luong` decimal(6,2) NOT NULL,
-  `trang_thai` enum('Chua tiep nhan','Da tiep nhan','Da len may bay','Da giao khach','That lac') NOT NULL DEFAULT 'Chua tiep nhan',
+  `trang_thai` enum('Chua tiep nhan','Da tiep nhan','Da len may bay','Da hoan thanh chuyen bay','That lac') NOT NULL DEFAULT 'Chua tiep nhan',
   `ghi_chu` varchar(500) DEFAULT NULL,
   `ngay_tao` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `ngay_cap_nhat` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
