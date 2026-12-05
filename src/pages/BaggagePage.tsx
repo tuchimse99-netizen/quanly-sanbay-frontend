@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowRight, Luggage, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { AlertCircle, ArrowRight, Check, Luggage, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import axios from 'axios'
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -15,6 +15,7 @@ import type { Ticket } from '../types'
 
 type BaggageType = 'Ky gui' | 'Xach tay'
 type BaggageStatus = 'Chua tiep nhan' | 'Da tiep nhan' | 'Da len may bay' | 'Da hoan thanh chuyen bay' | 'That lac'
+type WeightFilter = 'All' | '10' | '20' | '30'
 type Baggage = {
   id: number
   ma_hanh_ly: string
@@ -34,6 +35,7 @@ type Baggage = {
   diem_di: string
   diem_den: string
   gio_khoihanh: string
+  ngay_tao: string
 }
 type BaggageResponse = {
   status: 'success' | 'error'
@@ -59,18 +61,18 @@ const blankForm: BaggageForm = {
 }
 const baggageStatuses: BaggageStatus[] = ['Chua tiep nhan', 'Da tiep nhan', 'Da len may bay', 'Da hoan thanh chuyen bay', 'That lac']
 const allowedBaggageTransitions: Record<BaggageStatus, BaggageStatus[]> = {
-  'Chua tiep nhan': ['Da tiep nhan', 'That lac'],
-  'Da tiep nhan': ['Da len may bay', 'That lac'],
+  'Chua tiep nhan': ['Da tiep nhan'],
+  'Da tiep nhan': ['Da len may bay'],
   'Da len may bay': ['Da hoan thanh chuyen bay', 'That lac'],
-  'Da hoan thanh chuyen bay': [],
-  'That lac': ['Da tiep nhan'],
+  'Da hoan thanh chuyen bay': ['That lac'],
+  'That lac': ['Da hoan thanh chuyen bay'],
 }
 const nextBaggageStatus: Record<BaggageStatus, BaggageStatus | null> = {
   'Chua tiep nhan': 'Da tiep nhan',
   'Da tiep nhan': 'Da len may bay',
   'Da len may bay': 'Da hoan thanh chuyen bay',
-  'Da hoan thanh chuyen bay': null,
-  'That lac': 'Da tiep nhan',
+  'Da hoan thanh chuyen bay': 'That lac',
+  'That lac': 'Da hoan thanh chuyen bay',
 }
 const emptyStatusCounts: Record<BaggageStatus, number> = {
   'Chua tiep nhan': 0,
@@ -134,6 +136,10 @@ export function BaggagePage() {
   const [tickets, setTickets] = useState<Ticket[]>([])
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'All' | BaggageStatus>('All')
+  const [flightFilter, setFlightFilter] = useState('All')
+  const [typeFilter, setTypeFilter] = useState<'All' | BaggageType>('All')
+  const [weightFilter, setWeightFilter] = useState<WeightFilter>('All')
+  const [recordedDateFilter, setRecordedDateFilter] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
@@ -180,17 +186,45 @@ export function BaggagePage() {
     const query = search.trim().toLocaleLowerCase()
     return baggage.filter((item) => (
       (statusFilter === 'All' || item.trang_thai === statusFilter)
+      && (flightFilter === 'All' || item.ma_chuyenbay === flightFilter)
+      && (typeFilter === 'All' || item.loai === typeFilter)
+      && (weightFilter === 'All'
+        || (weightFilter === '10' && CHECKED_BAGGAGE_ALLOWANCE_KG[item.hang_ve] <= 10)
+        || (weightFilter === '20' && CHECKED_BAGGAGE_ALLOWANCE_KG[item.hang_ve] > 10 && CHECKED_BAGGAGE_ALLOWANCE_KG[item.hang_ve] <= 20)
+        || (weightFilter === '30' && CHECKED_BAGGAGE_ALLOWANCE_KG[item.hang_ve] > 20 && CHECKED_BAGGAGE_ALLOWANCE_KG[item.hang_ve] <= 30))
+      && (!recordedDateFilter || item.ngay_tao.slice(0, 10) === recordedDateFilter)
       && [
         item.ma_hanh_ly,
         item.ma_ve,
         item.ho_ten,
         item.ma_chuyenbay,
-        item.ma_hk,
         item.so_ghe,
-        item.trang_thai,
       ].some((value) => value.toLocaleLowerCase().includes(query))
     ))
-  }, [baggage, search, statusFilter])
+  }, [baggage, search, statusFilter, flightFilter, typeFilter, weightFilter, recordedDateFilter])
+
+  const baggageFlights = useMemo(
+    () => [...new Map(baggage.map((item) => [item.ma_chuyenbay, item])).values()]
+      .sort((left, right) => left.ma_chuyenbay.localeCompare(right.ma_chuyenbay)),
+    [baggage],
+  )
+
+  const resetFilters = () => {
+    setSearch('')
+    setStatusFilter('All')
+    setFlightFilter('All')
+    setTypeFilter('All')
+    setWeightFilter('All')
+    setRecordedDateFilter('')
+  }
+  const hasActiveFilters = Boolean(
+    search.trim()
+    || statusFilter !== 'All'
+    || flightFilter !== 'All'
+    || typeFilter !== 'All'
+    || weightFilter !== 'All'
+    || recordedDateFilter
+  )
 
   const baggageStatusCounts = useMemo(() => baggage.reduce((counts, item) => {
     counts[item.trang_thai] += 1
@@ -271,9 +305,8 @@ export function BaggagePage() {
     }
   }
 
-  const advanceStatus = async (item: Baggage) => {
-    const nextStatus = nextBaggageStatus[item.trang_thai]
-    if (!nextStatus || updatingStatusId !== null) return
+  const updateStatus = async (item: Baggage, nextStatus: BaggageStatus) => {
+    if (updatingStatusId !== null) return
     if (nextStatus === 'Da len may bay' && item.trang_thai_ve !== 'Da check-in') {
       addToast(isEnglish
         ? 'Baggage can only be loaded after its ticket has checked in.'
@@ -298,6 +331,12 @@ export function BaggagePage() {
     } finally {
       setUpdatingStatusId(null)
     }
+  }
+
+  const advanceStatus = async (item: Baggage) => {
+    const nextStatus = nextBaggageStatus[item.trang_thai]
+    if (!nextStatus || nextStatus === 'That lac' || item.trang_thai === 'That lac') return
+    await updateStatus(item, nextStatus)
   }
 
   const availableTickets = tickets.filter((ticket) => ticket.trang_thai !== 'Da huy')
@@ -356,10 +395,51 @@ export function BaggagePage() {
         ))}
       </div>
 
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row">
-        <div className="flex-1">
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="sm:col-span-2">
           <SearchInput value={search} onChange={setSearch} placeholder={isEnglish ? 'Search tag, ticket, passenger, or flight...' : 'Tìm mã hành lý, vé, hành khách hoặc chuyến bay...'} />
         </div>
+        <select
+          value={flightFilter}
+          onChange={(event) => setFlightFilter(event.target.value)}
+          aria-label={isEnglish ? 'Filter by flight' : 'Lọc theo chuyến bay'}
+          className="h-10 min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
+        >
+          <option value="All">{isEnglish ? 'All flights' : 'Tất cả chuyến bay'}</option>
+          {baggageFlights.map((flight) => (
+            <option key={flight.ma_chuyenbay} value={flight.ma_chuyenbay}>
+              {flight.ma_chuyenbay} - {flight.diem_di} → {flight.diem_den}
+            </option>
+          ))}
+        </select>
+        <select
+          value={typeFilter}
+          onChange={(event) => setTypeFilter(event.target.value as 'All' | BaggageType)}
+          aria-label={isEnglish ? 'Filter by baggage type' : 'Lọc theo loại hành lý'}
+          className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
+        >
+          <option value="All">{isEnglish ? 'All types' : 'Tất cả loại'}</option>
+          <option value="Ky gui">{isEnglish ? 'Checked baggage' : 'Ký gửi'}</option>
+          <option value="Xach tay">{isEnglish ? 'Carry-on' : 'Xách tay'}</option>
+        </select>
+        <select
+          value={weightFilter}
+          onChange={(event) => setWeightFilter(event.target.value as WeightFilter)}
+          aria-label={isEnglish ? 'Filter by standard weight allowance' : 'Lọc theo mức cân nặng chuẩn'}
+          className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
+        >
+          <option value="All">{isEnglish ? 'All weight allowances' : 'Tất cả cân nặng'}</option>
+          <option value="10">{isEnglish ? 'Up to 10 kg' : 'Dưới hoặc bằng 10 kg'}</option>
+          <option value="20">{isEnglish ? '10.1 to 20 kg' : 'Từ 10.1 đến 20 kg'}</option>
+          <option value="30">{isEnglish ? '20.1 to 30 kg' : 'Từ 20.1 đến 30 kg'}</option>
+        </select>
+        <input
+          type="date"
+          value={recordedDateFilter}
+          onChange={(event) => setRecordedDateFilter(event.target.value)}
+          aria-label={isEnglish ? 'Filter by recorded date' : 'Lọc theo ngày ghi nhận'}
+          className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
+        />
         <select
           value={statusFilter}
           onChange={(event) => setStatusFilter(event.target.value as 'All' | BaggageStatus)}
@@ -369,9 +449,14 @@ export function BaggagePage() {
           <option value="All">{isEnglish ? 'All baggage statuses' : 'Tất cả trạng thái hành lý'}</option>
           {baggageStatuses.map((status) => <option key={status} value={status}>{statusLabel(status, isEnglish)}</option>)}
         </select>
-        <Button type="button" variant="secondary" icon={<RefreshCw size={15} />} onClick={() => void loadData()} loading={isLoading}>
-          {isEnglish ? 'Refresh' : 'Tải lại'}
-        </Button>
+        <div className="flex gap-2">
+          <Button type="button" variant="secondary" onClick={resetFilters}>
+            {isEnglish ? 'Reset filters' : 'Đặt lại bộ lọc'}
+          </Button>
+          <Button type="button" variant="secondary" icon={<RefreshCw size={15} />} onClick={() => void loadData()} loading={isLoading}>
+            {isEnglish ? 'Refresh' : 'Tải lại'}
+          </Button>
+        </div>
       </div>
 
       {loadError && (
@@ -386,7 +471,7 @@ export function BaggagePage() {
           <div className="py-16 text-center text-sm text-slate-500" role="status">{isEnglish ? 'Loading baggage...' : 'Đang tải dữ liệu hành lý...'}</div>
         ) : loadError ? null : filteredBaggage.length === 0 ? (
           <EmptyState
-            title={search || statusFilter !== 'All' ? (isEnglish ? 'No matching baggage' : 'Không tìm thấy hành lý') : (isEnglish ? 'No baggage recorded' : 'Chưa có hành lý được ghi nhận')}
+            title={hasActiveFilters ? (isEnglish ? 'No matching baggage' : 'Không tìm thấy hành lý') : (isEnglish ? 'No baggage recorded' : 'Chưa có hành lý được ghi nhận')}
             description={isEnglish ? 'Add a baggage record and link it to a valid ticket.' : 'Thêm bản ghi hành lý và liên kết với vé hợp lệ.'}
           />
         ) : (
@@ -425,20 +510,49 @@ export function BaggagePage() {
                     </td>
                     <td className="px-5 py-4"><Badge value={statusLabel(item.trang_thai, isEnglish)} /></td>
                     <td className="px-5 py-4">
-                      <div className="flex justify-end gap-1">
-                        {nextBaggageStatus[item.trang_thai] && (
+                      <div className="flex flex-wrap justify-end gap-1">
+                        {item.trang_thai === 'That lac' ? (
                           <Button
                             type="button"
-                            variant="ghost"
                             size="sm"
-                            icon={<ArrowRight size={16} />}
+                            variant="secondary"
+                            icon={<Check size={15} />}
                             disabled={updatingStatusId !== null}
                             loading={updatingStatusId === item.id}
-                            onClick={() => void advanceStatus(item)}
-                            aria-label={isEnglish
-                              ? `${item.trang_thai === 'That lac' ? 'Recover' : 'Advance'} ${item.ma_hanh_ly} to ${statusLabel(nextBaggageStatus[item.trang_thai]!, true)}`
-                              : `${item.trang_thai === 'That lac' ? 'Khôi phục' : 'Chuyển'} ${item.ma_hanh_ly} sang ${statusLabel(nextBaggageStatus[item.trang_thai]!, false)}`}
-                          />
+                            onClick={() => void updateStatus(item, 'Da hoan thanh chuyen bay')}
+                          >
+                            {isEnglish ? 'Found / complete' : 'Đã tìm thấy / Hoàn tất'}
+                          </Button>
+                        ) : (
+                          <>
+                            {nextBaggageStatus[item.trang_thai] && nextBaggageStatus[item.trang_thai] !== 'That lac' && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                icon={<ArrowRight size={16} />}
+                                disabled={updatingStatusId !== null}
+                                loading={updatingStatusId === item.id}
+                                onClick={() => void advanceStatus(item)}
+                                aria-label={isEnglish
+                                  ? `Advance ${item.ma_hanh_ly} to ${statusLabel(nextBaggageStatus[item.trang_thai]!, true)}`
+                                  : `Chuyển ${item.ma_hanh_ly} sang ${statusLabel(nextBaggageStatus[item.trang_thai]!, false)}`}
+                              />
+                            )}
+                            {(item.trang_thai === 'Da len may bay' || item.trang_thai === 'Da hoan thanh chuyen bay') && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                icon={<AlertCircle size={15} />}
+                                disabled={updatingStatusId !== null}
+                                loading={updatingStatusId === item.id}
+                                onClick={() => void updateStatus(item, 'That lac')}
+                              >
+                                {isEnglish ? 'Report lost' : 'Báo thất lạc'}
+                              </Button>
+                            )}
+                          </>
                         )}
                         <Button type="button" variant="ghost" size="sm" icon={<Pencil size={16} />} onClick={() => openEdit(item)} aria-label={`${isEnglish ? 'Edit' : 'Sửa'} ${item.ma_hanh_ly}`} />
                         {item.trang_thai === 'Chua tiep nhan' && (

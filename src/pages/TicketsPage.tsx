@@ -32,6 +32,7 @@ type TicketResponse = { status: 'success' | 'error'; data?: Ticket[]; message?: 
 type OptionsResponse<T> = { status: 'success' | 'error'; data?: T[]; message?: string }
 type MutationResponse = { status: 'success' | 'error'; message?: string }
 type StatusFilter = 'All' | TicketStatus
+type PaymentStatusFilter = 'All' | 'confirmed' | 'pending' | 'none'
 type BookingRequest = {
   id: number
   ma_yeu_cau: string
@@ -102,6 +103,18 @@ function paymentStatusLabel(ticket: Ticket, isEnglish: boolean): string {
   return isEnglish ? 'No payment recorded' : 'Chưa ghi nhận thanh toán'
 }
 
+function getPaymentStatusFilterValue(ticket: Ticket): Exclude<PaymentStatusFilter, 'All'> {
+  if (
+    ticket.trang_thai_thanh_toan === 'Da thanh toan'
+    && ticket.nguon_xac_nhan_thanh_toan !== 'Mo phong'
+  ) return 'confirmed'
+  if (
+    ticket.trang_thai_thanh_toan === 'Cho xac nhan'
+    || ticket.nguon_xac_nhan_thanh_toan === 'Mo phong'
+  ) return 'pending'
+  return 'none'
+}
+
 function ticketClassLabel(ticketClass: TicketClass, isEnglish: boolean): string {
   const labels: Record<TicketClass, { vi: string; en: string }> = {
     'Pho thong': { vi: 'Phổ thông', en: 'Economy' },
@@ -134,6 +147,10 @@ export function TicketsPage() {
   const [passengers, setPassengers] = useState<Passenger[]>([])
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('All')
+  const [flightFilter, setFlightFilter] = useState('All')
+  const [classFilter, setClassFilter] = useState<'All' | TicketClass>('All')
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState<PaymentStatusFilter>('All')
+  const [bookingDateFilter, setBookingDateFilter] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
@@ -206,13 +223,27 @@ export function TicketsPage() {
         ticket.ma_ve,
         ticket.ma_dat_cho,
         ticket.ma_chuyenbay,
-        ticket.ma_hk,
         ticket.ho_ten,
         ticket.so_ghe,
       ].some((value) => value.toLocaleLowerCase().includes(query))
-      return matchesSearch && (statusFilter === 'All' || ticket.trang_thai === statusFilter)
+      const matchesBookingDate = !bookingDateFilter || ticket.ngay_dat?.slice(0, 10) === bookingDateFilter
+      return matchesSearch
+        && (statusFilter === 'All' || ticket.trang_thai === statusFilter)
+        && (flightFilter === 'All' || ticket.ma_chuyenbay === flightFilter)
+        && (classFilter === 'All' || ticket.hang_ve === classFilter)
+        && (paymentStatusFilter === 'All' || getPaymentStatusFilterValue(ticket) === paymentStatusFilter)
+        && matchesBookingDate
     })
-  }, [tickets, search, statusFilter])
+  }, [tickets, search, statusFilter, flightFilter, classFilter, paymentStatusFilter, bookingDateFilter])
+
+  const resetFilters = () => {
+    setSearch('')
+    setStatusFilter('All')
+    setFlightFilter('All')
+    setClassFilter('All')
+    setPaymentStatusFilter('All')
+    setBookingDateFilter('')
+  }
 
   const selectedFlight = flights.find((flight) => flight.ma_chuyenbay === editing.ma_chuyenbay)
   const seatCapacity = selectedFlight ? effectiveSeatCapacity(selectedFlight.so_ghe_may_bay) : null
@@ -517,8 +548,8 @@ export function TicketsPage() {
       </section>
 
       <div className="rounded-2xl border border-slate-200 bg-white shadow-soft dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 md:flex-row dark:border-slate-800">
-          <div className="relative flex-1">
+        <div className="grid gap-3 border-b border-slate-200 p-4 sm:grid-cols-2 xl:grid-cols-4 dark:border-slate-800">
+          <div className="relative sm:col-span-2 xl:col-span-2">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
             <input
               type="search"
@@ -528,6 +559,48 @@ export function TicketsPage() {
               className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm dark:border-slate-700 dark:bg-slate-900"
             />
           </div>
+          <select
+            value={flightFilter}
+            onChange={(event) => setFlightFilter(event.target.value)}
+            className="h-10 min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
+            aria-label={isEnglish ? 'Filter by flight' : 'Lọc theo chuyến bay'}
+          >
+            <option value="All">{isEnglish ? 'All flights' : 'Tất cả chuyến bay'}</option>
+            {flights.map((flight) => (
+              <option key={flight.ma_chuyenbay} value={flight.ma_chuyenbay}>
+                {flight.ma_chuyenbay} - {flight.diem_di} → {flight.diem_den}
+              </option>
+            ))}
+          </select>
+          <select
+            value={classFilter}
+            onChange={(event) => setClassFilter(event.target.value as 'All' | TicketClass)}
+            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
+            aria-label={isEnglish ? 'Filter by ticket class' : 'Lọc theo hạng vé'}
+          >
+            <option value="All">{isEnglish ? 'All ticket classes' : 'Tất cả hạng vé'}</option>
+            <option value="Thuong gia">{isEnglish ? 'Business' : 'Thương gia'}</option>
+            <option value="Pho thong dac biet">{isEnglish ? 'Premium economy' : 'Phổ thông đặc biệt'}</option>
+            <option value="Pho thong">{isEnglish ? 'Economy' : 'Phổ thông'}</option>
+          </select>
+          <select
+            value={paymentStatusFilter}
+            onChange={(event) => setPaymentStatusFilter(event.target.value as PaymentStatusFilter)}
+            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
+            aria-label={isEnglish ? 'Filter payment status' : 'Lọc trạng thái thanh toán'}
+          >
+            <option value="All">{isEnglish ? 'All payment statuses' : 'Tất cả thanh toán'}</option>
+            <option value="confirmed">{isEnglish ? 'Payment confirmed' : 'Đã xác nhận tiền'}</option>
+            <option value="pending">{isEnglish ? 'Transfer awaiting verification' : 'Chờ đối chiếu chuyển khoản'}</option>
+            <option value="none">{isEnglish ? 'No payment recorded' : 'Chưa ghi nhận'}</option>
+          </select>
+          <input
+            type="date"
+            value={bookingDateFilter}
+            onChange={(event) => setBookingDateFilter(event.target.value)}
+            aria-label={isEnglish ? 'Filter by booking date' : 'Lọc theo ngày đặt vé'}
+            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
+          />
           <select
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
@@ -539,9 +612,14 @@ export function TicketsPage() {
             <option value="Da check-in">{isEnglish ? 'Checked in' : 'Đã check-in'}</option>
             <option value="Da huy">{isEnglish ? 'Cancelled' : 'Đã hủy'}</option>
           </select>
-          <Button type="button" variant="secondary" icon={<RefreshCw size={15} />} onClick={() => void loadData()} loading={isLoading}>
-            {isEnglish ? 'Refresh' : 'Tải lại'}
-          </Button>
+          <div className="flex gap-2">
+            <Button type="button" variant="secondary" onClick={resetFilters}>
+              {isEnglish ? 'Reset filters' : 'Đặt lại bộ lọc'}
+            </Button>
+            <Button type="button" variant="secondary" icon={<RefreshCw size={15} />} onClick={() => void loadData()} loading={isLoading}>
+              {isEnglish ? 'Refresh' : 'Tải lại'}
+            </Button>
+          </div>
         </div>
 
         {loadError && (
