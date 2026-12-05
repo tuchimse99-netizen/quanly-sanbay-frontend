@@ -11,7 +11,7 @@ import type { SeatReservation } from '../components/common/SeatMap'
 import { ThemeToggleButton } from '../components/common/ThemeToggleButton'
 import { api } from '../lib/api'
 import { airportLabel, domesticAirports } from '../lib/vietnamAirports'
-import { effectiveSeatCapacity, seatClassAvailability, SEAT_CLASS_BENEFITS, SEAT_CLASS_ORDER, SEAT_CLASS_PRICES } from '../lib/seatConfiguration'
+import { effectiveSeatCapacity, hasLastMinuteDiscount, isFlightBookingOpen, seatClassAvailability, SEAT_CLASS_BENEFITS, SEAT_CLASS_ORDER, SEAT_CLASS_PRICES } from '../lib/seatConfiguration'
 import { useAppStore } from '../store/useAppStore'
 import type { TicketClass } from '../types'
 
@@ -23,11 +23,13 @@ type PublicFlight = {
   diem_den: string
   gio_khoihanh: string
   gio_hacanh: string
+  trang_thai_lich: string
   ma_cong: string | null
   suc_chua: number | null
   so_ghe_may_bay?: number | null
   so_ve_da_dat: number
   so_ghe_theo_hang?: Record<TicketClass, number>
+  is_booking_open: boolean
   is_last_minute_discount: boolean
   discount_percent: number
   original_prices: Record<TicketClass, number>
@@ -134,8 +136,8 @@ function formatPrice(value: number, isEnglish: boolean): string {
 
 function fareForFlight(flight: PublicFlight | undefined, ticketClass: TicketClass): number {
   const originalPrice = flight?.original_prices?.[ticketClass] ?? SEAT_CLASS_PRICES[ticketClass]
-  return flight?.is_last_minute_discount
-    ? flight.discounted_prices?.[ticketClass] ?? Math.round(originalPrice * 0.8)
+  return hasLastMinuteDiscount(flight)
+    ? flight?.discounted_prices?.[ticketClass] ?? Math.round(originalPrice * 0.8)
     : originalPrice
 }
 
@@ -162,6 +164,7 @@ export function PublicBookingPage() {
   const isEnglish = language === 'en'
 
   const [flights, setFlights] = useState<PublicFlight[]>([])
+  const [clockNow, setClockNow] = useState(Date.now())
   const [search, setSearch] = useState<BookingSearch>(blankSearch)
   const [defaultTicketClass, setDefaultTicketClass] = useState<TicketClass>('Pho thong')
   const [passengerCount, setPassengerCount] = useState(1)
@@ -193,6 +196,11 @@ export function PublicBookingPage() {
   const seatDialog = useRef<HTMLElement | null>(null)
   const selectedFlightSection = useRef<HTMLElement | null>(null)
   const paymentMethod: PaymentMethod = 'Chuyen khoan QR'
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClockNow(Date.now()), 15_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   useEffect(() => () => {
     if (bookingCooldownTimer.current !== null) window.clearTimeout(bookingCooldownTimer.current)
@@ -256,9 +264,9 @@ export function PublicBookingPage() {
       flightMatchesAirport(flight.diem_di, search.origin)
       && flightMatchesAirport(flight.diem_den, search.destination)
       && flight.gio_khoihanh.slice(0, 10) === search.departureDate
-      && new Date(flight.gio_khoihanh.replace(' ', 'T')).getTime() > Date.now()
+      && new Date(`${flight.gio_khoihanh.replace(' ', 'T')}+07:00`).getTime() > clockNow
     ))
-  }, [flights, hasSearched, search])
+  }, [clockNow, flights, hasSearched, search])
   const displayedFlights = useMemo(
     () => hasSearched && matchingFlights.length > 0 ? matchingFlights : flights.slice(0, 8),
     [flights, hasSearched, matchingFlights],
@@ -434,6 +442,10 @@ export function PublicBookingPage() {
     availablePassengers: number,
     trigger?: HTMLButtonElement,
   ) => {
+    if (!isFlightBookingOpen(flight)) {
+      setError('Chuyến bay chỉ còn 30 phút hoặc ít hơn trước giờ khởi hành, không thể đặt vé.')
+      return
+    }
     const nextPassengerCount = Math.max(1, Math.min(passengerCount, availablePassengers, 9))
     setDefaultTicketClass(ticketClass)
     setPassengerCount(nextPassengerCount)
@@ -515,6 +527,11 @@ export function PublicBookingPage() {
     if (bookingSubmissionLock.current || Date.now() < bookingCooldownUntil.current) return
     if (!selectedFlight) {
       setError('Vui lòng chọn chuyến bay trước.')
+      setStep('seat')
+      return
+    }
+    if (!isFlightBookingOpen(selectedFlight)) {
+      setError('Chuyến bay chỉ còn 30 phút hoặc ít hơn trước giờ khởi hành, không thể đặt vé.')
       setStep('seat')
       return
     }
@@ -744,6 +761,8 @@ export function PublicBookingPage() {
                       const capacity = effectiveSeatCapacity(flight.so_ghe_may_bay ?? flight.suc_chua)
                       const remaining = Math.max(0, capacity - flight.so_ve_da_dat)
                       const isSelected = form.ma_chuyenbay === flight.ma_chuyenbay
+                      const bookingOpen = isFlightBookingOpen(flight, clockNow)
+                      const discounted = hasLastMinuteDiscount(flight, clockNow)
                       const cachedAvailability = fareAvailability[flight.ma_chuyenbay]
                       const classAvailability = flight.so_ghe_theo_hang
                         ?? (cachedAvailability?.status === 'ready' ? cachedAvailability.seats : undefined)
@@ -760,10 +779,15 @@ export function PublicBookingPage() {
                             </div>
                             <p className="text-xs text-slate-500 dark:text-slate-400">{isEnglish ? `${remaining} seats left` : `${remaining} chỗ còn lại`}</p>
                           </div>
-                          {flight.is_last_minute_discount && (
+                          {discounted && (
                             <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-orange-100 px-2.5 py-1 text-[11px] font-bold text-orange-800 dark:bg-orange-400/10 dark:text-orange-200">
                               <Tag size={12} />
                               {isEnglish ? 'Last-minute offer (under 2 hours)' : 'Ưu đãi sát giờ bay (còn dưới 2 giờ)'}
+                            </p>
+                          )}
+                          {!bookingOpen && (
+                            <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:bg-amber-400/10 dark:text-amber-200">
+                              {isEnglish ? 'Booking closes 30 minutes before departure.' : 'Đã ngừng nhận đặt vé vì chuyến bay còn 30 phút hoặc ít hơn.'}
                             </p>
                           )}
                           <div className="mt-4 grid gap-2 sm:grid-cols-3">
@@ -771,19 +795,20 @@ export function PublicBookingPage() {
                                 const classRemaining = classAvailability?.[ticketClass] ?? 0
                                 const canBook = !isCheckingFareAvailability
                                   && !fareAvailabilityError
+                                  && bookingOpen
                                   && classRemaining > 0
                                 const isFareSelected = isSelected && defaultTicketClass === ticketClass
                                 return (
                                   <div key={ticketClass} className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-[#11131d]/70">
                                     <div className="flex items-center justify-between gap-2">
                                       <p className="text-xs font-semibold">{ticketClassLabel(ticketClass, isEnglish)}</p>
-                                      {flight.is_last_minute_discount && (
+                                      {discounted && (
                                         <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-800 dark:bg-orange-400/10 dark:text-orange-200">
                                           <Tag size={10} /> -{flight.discount_percent}%
                                         </span>
                                       )}
                                     </div>
-                                    {flight.is_last_minute_discount && (
+                                    {discounted && (
                                       <p className="mt-1 text-xs text-slate-400 line-through">
                                         {formatPrice(flight.original_prices[ticketClass], isEnglish)}
                                       </p>
@@ -807,7 +832,9 @@ export function PublicBookingPage() {
                                         : fareAvailabilityError
                                           ? (isEnglish ? 'Unavailable' : 'Không tải được')
                                           : !canBook
-                                            ? (isEnglish ? 'Sold out' : 'Không đủ chỗ')
+                                            ? !bookingOpen
+                                              ? (isEnglish ? 'Booking closed' : 'Ngừng nhận đặt vé')
+                                              : (isEnglish ? 'Sold out' : 'Không đủ chỗ')
                                             : isFareSelected
                                               ? (isEnglish ? 'Selected' : 'Đã chọn')
                                               : (isEnglish ? 'Book now' : 'Mua ngay')}
@@ -962,7 +989,7 @@ export function PublicBookingPage() {
                             </div>
                           </dl>
                         )}
-                        {selectedFlight?.is_last_minute_discount && (
+                        {hasLastMinuteDiscount(selectedFlight, clockNow) && (
                           <p className="text-right text-xs font-semibold text-orange-700 dark:text-orange-300">
                             {isEnglish ? 'Last-minute offer -20% applied.' : 'Đã áp dụng ưu đãi giờ chót -20%.'}
                           </p>

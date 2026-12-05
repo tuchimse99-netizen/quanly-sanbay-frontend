@@ -21,6 +21,33 @@ export const CHECKED_BAGGAGE_ALLOWANCE_KG: Record<TicketClass, number> = {
 
 export const SEAT_CLASS_ORDER: TicketClass[] = ['Thuong gia', 'Pho thong dac biet', 'Pho thong']
 
+type FlightBookingWindow = {
+  gio_khoihanh: string
+  trang_thai_lich?: string
+  trang_thai?: string
+  is_booking_open?: boolean
+}
+
+function secondsUntilDeparture(flight: FlightBookingWindow, now: number): number {
+  const departureValue = flight.gio_khoihanh.replace(' ', 'T')
+  const departureTime = new Date(
+    /(?:Z|[+-]\d{2}:\d{2})$/i.test(departureValue) ? departureValue : `${departureValue}+07:00`,
+  ).getTime()
+  return (departureTime - now) / 1000
+}
+
+export function isFlightBookingOpen(flight: FlightBookingWindow | undefined, now = Date.now()): boolean {
+  if (!flight?.is_booking_open) return false
+  return secondsUntilDeparture(flight, now) > 1800
+}
+
+export function hasLastMinuteDiscount(flight: FlightBookingWindow | undefined, now = Date.now()): boolean {
+  if (!flight) return false
+  const status = flight.trang_thai_lich ?? flight.trang_thai
+  const secondsUntil = secondsUntilDeparture(flight, now)
+  return (status === 'Dung gio' || status === 'Hoan') && secondsUntil > 1800 && secondsUntil <= 7200
+}
+
 export type AircraftSeatLayout = {
   sections: number[]
   aisleAfter: number[]

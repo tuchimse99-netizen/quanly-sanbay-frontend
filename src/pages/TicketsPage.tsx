@@ -9,7 +9,7 @@ import { Modal } from '../components/common/Modal'
 import { PageHeader } from '../components/common/PageHeader'
 import { SeatMap } from '../components/common/SeatMap'
 import { api } from '../lib/api'
-import { effectiveSeatCapacity, getSeatClass, SEAT_CLASS_PRICES } from '../lib/seatConfiguration'
+import { effectiveSeatCapacity, getSeatClass, hasLastMinuteDiscount, isFlightBookingOpen, SEAT_CLASS_PRICES } from '../lib/seatConfiguration'
 import { useAppStore } from '../store/useAppStore'
 import type { Flight, Passenger, Ticket, TicketClass, TicketStatus } from '../types'
 
@@ -137,8 +137,8 @@ function formatPrice(value: number, isEnglish: boolean): string {
 
 function fareForFlight(flight: Flight | undefined, ticketClass: TicketClass): number {
   const originalPrice = flight?.original_prices?.[ticketClass] ?? SEAT_CLASS_PRICES[ticketClass]
-  return flight?.is_last_minute_discount
-    ? flight.discounted_prices?.[ticketClass] ?? Math.round(originalPrice * 0.8)
+  return hasLastMinuteDiscount(flight)
+    ? flight?.discounted_prices?.[ticketClass] ?? Math.round(originalPrice * 0.8)
     : originalPrice
 }
 
@@ -152,6 +152,7 @@ export function TicketsPage() {
   const isEnglish = language === 'en'
   const [tickets, setTickets] = useState<Ticket[]>([])
   const [flights, setFlights] = useState<Flight[]>([])
+  const [clockNow, setClockNow] = useState(Date.now())
   const [passengers, setPassengers] = useState<Passenger[]>([])
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('All')
@@ -224,6 +225,11 @@ export function TicketsPage() {
     void loadBookingRequests()
   }, [])
 
+  useEffect(() => {
+    const timer = window.setInterval(() => setClockNow(Date.now()), 15_000)
+    return () => window.clearInterval(timer)
+  }, [])
+
   const filteredTickets = useMemo(() => {
     const query = search.trim().toLocaleLowerCase()
     return tickets.filter((ticket) => {
@@ -288,6 +294,12 @@ export function TicketsPage() {
   const saveTicket = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (isSaving) return
+    if (editingId === null && !isFlightBookingOpen(selectedFlight)) {
+      addToast(isEnglish
+        ? 'This flight is no longer available for ticket sales.'
+        : 'Chuyến bay chỉ còn 30 phút hoặc ít hơn trước giờ khởi hành, không thể bán vé.', 'error')
+      return
+    }
     setIsSaving(true)
     try {
       const payload = {
@@ -453,9 +465,9 @@ export function TicketsPage() {
     const current = passengers.find((passenger) => passenger.ma_hk === editing.ma_hk)
     if (current) eligiblePassengers.push(current)
   }
-  const availableFlights = flights.filter((flight) => flight.trang_thai !== 'Huy' && isUpcoming(flight.gio_khoihanh))
+  const availableFlights = flights.filter((flight) => isFlightBookingOpen(flight, clockNow))
   const eligibleFlights = [...availableFlights]
-  if (editing.ma_chuyenbay && !eligibleFlights.some((flight) => flight.ma_chuyenbay === editing.ma_chuyenbay)) {
+  if (editingId !== null && editing.ma_chuyenbay && !eligibleFlights.some((flight) => flight.ma_chuyenbay === editing.ma_chuyenbay)) {
     const current = flights.find((flight) => flight.ma_chuyenbay === editing.ma_chuyenbay)
     if (current) eligibleFlights.push(current)
   }
@@ -740,7 +752,7 @@ export function TicketsPage() {
                 <option key={flight.id} value={flight.ma_chuyenbay}>{flight.ma_chuyenbay} · {flight.diem_di} → {flight.diem_den} · {formatDate(flight.gio_khoihanh, isEnglish)}</option>
               ))}
             </select>
-            {availableFlights.length === 0 && <span className="mt-1 block text-xs text-amber-600">{isEnglish ? 'No upcoming, non-cancelled flights are available.' : 'Không có chuyến bay sắp khởi hành và chưa bị hủy.'}</span>}
+            {editingId === null && availableFlights.length === 0 && <span className="mt-1 block text-xs text-amber-600">{isEnglish ? 'No flights are available for ticket sales (departure must be more than 30 minutes away).' : 'Không có chuyến bay đang mở bán (còn hơn 30 phút trước giờ khởi hành).'}</span>}
           </label>
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -805,11 +817,16 @@ export function TicketsPage() {
                   ? formatPrice(Number(editing.gia_ve), isEnglish)
                   : '—'}
               </p>
-              {editingId === null && selectedFlight?.is_last_minute_discount && (
+              {editingId === null && hasLastMinuteDiscount(selectedFlight, clockNow) && (
                 <p className="mt-1 text-xs font-semibold text-orange-700 dark:text-orange-300">
                   {editing.so_ghe
                     ? (isEnglish ? 'Last-minute offer -20% applied.' : 'Áp dụng ưu đãi giờ chót -20%')
                     : (isEnglish ? 'Last-minute offer -20%; fare updates when a seat class is selected.' : 'Áp dụng ưu đãi giờ chót -20%; giá tự cập nhật khi chọn ghế/hạng vé.')}
+                </p>
+              )}
+              {editingId === null && selectedFlight && !isFlightBookingOpen(selectedFlight, clockNow) && (
+                <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                  {isEnglish ? 'Ticket sales close 30 minutes before departure.' : 'Đã ngừng nhận bán vé vì chuyến bay còn 30 phút hoặc ít hơn.'}
                 </p>
               )}
             </div>
@@ -829,6 +846,12 @@ export function TicketsPage() {
                   excludedTicketSeat={editingId === null ? undefined : tickets.find((ticket) => ticket.id === editingId)?.so_ghe}
                   lockedTicketClass={lockedTicketClass}
                   onSelectSeat={(seat) => {
+                    if (editingId === null && !isFlightBookingOpen(selectedFlight)) {
+                      addToast(isEnglish
+                        ? 'This flight is no longer available for ticket sales.'
+                        : 'Chuyến bay chỉ còn 30 phút hoặc ít hơn trước giờ khởi hành, không thể bán vé.', 'error')
+                      return
+                    }
                     const ticketClass = getSeatClass(seat, seatCapacity ?? 0)
                     if (!ticketClass) return
                     setEditing({
@@ -889,7 +912,7 @@ export function TicketsPage() {
           <p className="text-xs text-slate-500">{isEnglish ? 'Ticket number, PNR, and booking date are generated automatically.' : 'Mã vé, PNR và ngày đặt được hệ thống tự tạo.'}</p>
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" disabled={isSaving} onClick={() => setModalOpen(false)}>{isEnglish ? 'Cancel' : 'Hủy'}</Button>
-            <Button type="submit" loading={isSaving}>{editingId === null
+            <Button type="submit" loading={isSaving} disabled={isSaving || (editingId === null && !isFlightBookingOpen(selectedFlight, clockNow))}>{editingId === null
               ? paymentMethod === 'Tien mat'
                 ? (isEnglish ? 'Customer paid cash' : 'Khách đã thanh toán tiền mặt')
                 : (isEnglish ? 'Customer paid by bank transfer' : 'Khách đã thanh toán qua ngân hàng')

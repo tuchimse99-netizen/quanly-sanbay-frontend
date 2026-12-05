@@ -27,6 +27,7 @@ export interface Flight {
   ma_duong_bang: string | null
   trang_thai: FlightStatus
   trang_thai_lich?: FlightScheduleStatus
+  is_booking_open?: boolean
   is_last_minute_discount?: boolean
   discount_percent?: number
   original_prices?: Record<TicketClass, number>
