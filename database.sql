@@ -262,6 +262,7 @@ CREATE TABLE `yeu_cau_dat_ve` (
   `ngay_sinh` date DEFAULT NULL,
   `gioi_tinh` enum('Nam','Nu','Khac') DEFAULT NULL,
   `loai_giay_to` enum('CCCD','Passport') DEFAULT NULL,
+  `gia_ve` decimal(12,2) NOT NULL,
   `phuong_thuc_thanh_toan` enum('Tien mat','Chuyen khoan QR') NOT NULL DEFAULT 'Tien mat',
   `trang_thai_thanh_toan` enum('Chua thanh toan','Cho xac nhan','Da thanh toan') NOT NULL DEFAULT 'Chua thanh toan',
   `noi_dung_chuyen_khoan` varchar(40) DEFAULT NULL,

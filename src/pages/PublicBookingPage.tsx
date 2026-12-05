@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, Globe, Plane, ShieldCheck, Ticket, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, Globe, Plane, ShieldCheck, Tag, Ticket, X } from 'lucide-react'
 import axios from 'axios'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -28,6 +28,10 @@ type PublicFlight = {
   so_ghe_may_bay?: number | null
   so_ve_da_dat: number
   so_ghe_theo_hang?: Record<TicketClass, number>
+  is_last_minute_discount: boolean
+  discount_percent: number
+  original_prices: Record<TicketClass, number>
+  discounted_prices: Record<TicketClass, number>
 }
 
 type BookingSearch = {
@@ -126,6 +130,13 @@ function ticketClassLabel(ticketClass: TicketClass, isEnglish: boolean): string 
 
 function formatPrice(value: number, isEnglish: boolean): string {
   return `${value.toLocaleString(isEnglish ? 'en-US' : 'vi-VN')} ₫`
+}
+
+function fareForFlight(flight: PublicFlight | undefined, ticketClass: TicketClass): number {
+  const originalPrice = flight?.original_prices?.[ticketClass] ?? SEAT_CLASS_PRICES[ticketClass]
+  return flight?.is_last_minute_discount
+    ? flight.discounted_prices?.[ticketClass] ?? Math.round(originalPrice * 0.8)
+    : originalPrice
 }
 
 function flightAirportLabel(value: string, isEnglish: boolean): string {
@@ -252,7 +263,6 @@ export function PublicBookingPage() {
     () => hasSearched && matchingFlights.length > 0 ? matchingFlights : flights.slice(0, 8),
     [flights, hasSearched, matchingFlights],
   )
-  const showingSearchResults = hasSearched && matchingFlights.length > 0
 
   useEffect(() => {
     let active = true
@@ -322,7 +332,7 @@ export function PublicBookingPage() {
     && form.passengers.every((passenger) => Boolean(passenger.ghe_uu_tien))
     && new Set(form.passengers.map((passenger) => passenger.ghe_uu_tien)).size === form.passengers.length
   const estimatedTotal = form.passengers.reduce((total, passenger) => {
-    return total + SEAT_CLASS_PRICES[passenger.ticketClass]
+    return total + fareForFlight(selectedFlight, passenger.ticketClass)
   }, 0)
 
   const seatReservationsForActivePassenger = useMemo(() => [
@@ -740,8 +750,6 @@ export function PublicBookingPage() {
                       const isCheckingFareAvailability = !classAvailability
                         && (!cachedAvailability || cachedAvailability.status === 'loading')
                       const fareAvailabilityError = cachedAvailability?.status === 'error'
-                      const canBookAnyClass = Boolean(classAvailability && SEAT_CLASS_ORDER.some((ticketClass) => classAvailability[ticketClass] > 0))
-                      const initialTicketClass = [...SEAT_CLASS_ORDER].reverse().find((ticketClass) => (classAvailability?.[ticketClass] ?? 0) > 0) ?? 'Pho thong'
                       return (
                         <article key={flight.ma_chuyenbay} className={`rounded-2xl border p-4 transition ${isSelected ? 'border-[#d8754e]/70 bg-[#d8754e]/10' : 'border-slate-200 bg-white dark:border-white/10 dark:bg-white/[0.025]'}`}>
                           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -752,25 +760,13 @@ export function PublicBookingPage() {
                             </div>
                             <p className="text-xs text-slate-500 dark:text-slate-400">{isEnglish ? `${remaining} seats left` : `${remaining} chỗ còn lại`}</p>
                           </div>
-                          {showingSearchResults ? (
-                            <div className="mt-4 flex justify-end">
-                              <button
-                                type="button"
-                                disabled={isCheckingFareAvailability || Boolean(fareAvailabilityError) || !canBookAnyClass || remaining === 0}
-                                onClick={(event) => selectFlight(flight, initialTicketClass, remaining, event.currentTarget)}
-                                className="h-10 rounded-lg bg-slate-100 px-5 text-xs font-bold transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white/10 dark:hover:bg-white/15"
-                              >
-                                {isCheckingFareAvailability
-                                  ? (isEnglish ? 'Checking...' : 'Đang kiểm tra')
-                                  : fareAvailabilityError
-                                    ? (isEnglish ? 'Unavailable' : 'Không tải được')
-                                    : !canBookAnyClass || remaining === 0
-                                      ? (isEnglish ? 'Sold out' : 'Hết chỗ')
-                                      : (isEnglish ? 'Book' : 'Mua vé')}
-                              </button>
-                            </div>
-                          ) : (
-                            <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                          {flight.is_last_minute_discount && (
+                            <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-orange-100 px-2.5 py-1 text-[11px] font-bold text-orange-800 dark:bg-orange-400/10 dark:text-orange-200">
+                              <Tag size={12} />
+                              {isEnglish ? 'Last-minute offer (under 2 hours)' : 'Ưu đãi sát giờ bay (còn dưới 2 giờ)'}
+                            </p>
+                          )}
+                          <div className="mt-4 grid gap-2 sm:grid-cols-3">
                               {SEAT_CLASS_ORDER.map((ticketClass) => {
                                 const classRemaining = classAvailability?.[ticketClass] ?? 0
                                 const canBook = !isCheckingFareAvailability
@@ -779,8 +775,20 @@ export function PublicBookingPage() {
                                 const isFareSelected = isSelected && defaultTicketClass === ticketClass
                                 return (
                                   <div key={ticketClass} className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-[#11131d]/70">
-                                    <p className="text-xs font-semibold">{ticketClassLabel(ticketClass, isEnglish)}</p>
-                                    <p className="mt-1 text-sm font-bold text-[#f0a184]">{formatPrice(SEAT_CLASS_PRICES[ticketClass], isEnglish)}</p>
+                                    <div className="flex items-center justify-between gap-2">
+                                      <p className="text-xs font-semibold">{ticketClassLabel(ticketClass, isEnglish)}</p>
+                                      {flight.is_last_minute_discount && (
+                                        <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-800 dark:bg-orange-400/10 dark:text-orange-200">
+                                          <Tag size={10} /> -{flight.discount_percent}%
+                                        </span>
+                                      )}
+                                    </div>
+                                    {flight.is_last_minute_discount && (
+                                      <p className="mt-1 text-xs text-slate-400 line-through">
+                                        {formatPrice(flight.original_prices[ticketClass], isEnglish)}
+                                      </p>
+                                    )}
+                                    <p className="mt-1 text-sm font-bold text-[#f0a184]">{formatPrice(fareForFlight(flight, ticketClass), isEnglish)}</p>
                                     <p className="mt-1 text-[11px] text-slate-500">
                                       {isCheckingFareAvailability
                                         ? (isEnglish ? 'Checking seats...' : 'Đang kiểm tra ghế...')
@@ -807,8 +815,7 @@ export function PublicBookingPage() {
                                   </div>
                                 )
                               })}
-                            </div>
-                          )}
+                          </div>
                         </article>
                       )
                     })}
@@ -913,7 +920,7 @@ export function PublicBookingPage() {
                               <input disabled={isSubmitting} required maxLength={80} autoComplete="country-name" value={passenger.quoc_tich} onChange={(event) => updatePassenger(index, { quoc_tich: event.target.value })} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-slate-900 outline-none focus:border-[#d8754e]/70 disabled:opacity-50 dark:border-white/10 dark:bg-[#171923] dark:text-slate-100" />
                             </label>
                             <p className="text-xs text-slate-500 sm:col-span-2 dark:text-slate-400">
-                              {ticketClassLabel(passenger.ticketClass, isEnglish)} · {formatPrice(SEAT_CLASS_PRICES[passenger.ticketClass], isEnglish)} {isEnglish ? 'estimated' : 'tạm tính'}
+                              {ticketClassLabel(passenger.ticketClass, isEnglish)} · {formatPrice(fareForFlight(selectedFlight, passenger.ticketClass), isEnglish)} {isEnglish ? 'estimated' : 'tạm tính'}
                             </p>
                           </fieldset>
                         ))}
@@ -954,6 +961,11 @@ export function PublicBookingPage() {
                               <dd className="mt-1 break-words font-mono font-semibold">{FIXED_TRANSFER_DESCRIPTION}</dd>
                             </div>
                           </dl>
+                        )}
+                        {selectedFlight?.is_last_minute_discount && (
+                          <p className="text-right text-xs font-semibold text-orange-700 dark:text-orange-300">
+                            {isEnglish ? 'Last-minute offer -20% applied.' : 'Đã áp dụng ưu đãi giờ chót -20%.'}
+                          </p>
                         )}
                         <p className="text-right text-sm font-semibold">
                           {isEnglish ? 'Estimated total:' : 'Tổng tiền tạm tính:'} <span className="text-[#a95034] dark:text-[#f0a184]">{formatPrice(estimatedTotal, isEnglish)}</span>

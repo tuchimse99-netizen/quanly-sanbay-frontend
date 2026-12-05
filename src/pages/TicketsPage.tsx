@@ -44,6 +44,7 @@ type BookingRequest = {
   so_dien_thoai: string | null
   email: string | null
   hang_ve: TicketClass
+  gia_ve: number
   ghe_uu_tien: string | null
   ngay_sinh: string | null
   gioi_tinh: 'Nam' | 'Nu' | 'Khac' | null
@@ -132,6 +133,13 @@ function formatDate(value: string | null, isEnglish: boolean): string {
 
 function formatPrice(value: number, isEnglish: boolean): string {
   return new Intl.NumberFormat(isEnglish ? 'en-US' : 'vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(value)
+}
+
+function fareForFlight(flight: Flight | undefined, ticketClass: TicketClass): number {
+  const originalPrice = flight?.original_prices?.[ticketClass] ?? SEAT_CLASS_PRICES[ticketClass]
+  return flight?.is_last_minute_discount
+    ? flight.discounted_prices?.[ticketClass] ?? Math.round(originalPrice * 0.8)
+    : originalPrice
 }
 
 function isUpcoming(value: string): boolean {
@@ -431,7 +439,6 @@ export function TicketsPage() {
       .filter((seat): seat is string => Boolean(seat))
       .map((so_ghe) => ({ so_ghe, trang_thai: 'Dang giu cho' as const })) ?? []),
   ]
-  const approvedSeatClass = getSeatClass(approvalSeat, approvalCapacity)
   const allGroupSeatsSelected = reviewingGroup?.passengers.every(
     (passenger) => Boolean(approvalSeats[passenger.id]),
   ) ?? false
@@ -478,7 +485,7 @@ export function TicketsPage() {
         {bookingRequestError ? (
           <p role="alert" className="p-4 text-sm text-rose-600 dark:text-rose-300">
             {isEnglish ? 'Unable to load online booking requests' : 'Không tải được yêu cầu đặt vé'}: {bookingRequestError}
-            <span className="mt-1 block text-xs text-slate-500">{isEnglish ? 'Check that migrations 20261104_public_ticket_requests.sql, 20261130_group_booking_requests.sql, and 20261201_qr_manual_payment_confirmation.sql have been applied.' : 'Kiểm tra đã chạy migration yêu cầu đặt vé, đặt nhóm và xác nhận thanh toán thủ công chưa.'}</span>
+            <span className="mt-1 block text-xs text-slate-500">{isEnglish ? 'Check that booking-request, group-booking, QR-payment, and 20261206_last_minute_fare_quote migrations have been applied.' : 'Kiểm tra đã chạy migration yêu cầu đặt vé, đặt nhóm, xác nhận thanh toán QR và giá ưu đãi giờ chót chưa.'}</span>
           </p>
         ) : pendingBookingRequests.length === 0 ? (
           <p className="p-5 text-sm text-slate-500">{isEnglish ? 'No booking requests awaiting confirmation.' : 'Hiện không có yêu cầu nào chờ xác nhận.'}</p>
@@ -505,6 +512,15 @@ export function TicketsPage() {
                         : group.trang_thai_thanh_toan === 'Cho xac nhan'
                           ? (isEnglish ? ' · awaiting staff transfer verification' : ' · chờ nhân viên đối chiếu chuyển khoản')
                           : (isEnglish ? ' · payable at airport check-in' : ' · thanh toán tại quầy check-in sân bay')}
+                  </p>
+                  {group.passengers.some((passenger) => passenger.gia_ve < SEAT_CLASS_PRICES[passenger.hang_ve]) && (
+                    <p className="mt-1 text-xs font-semibold text-orange-700 dark:text-orange-300">
+                      {isEnglish ? 'Last-minute offer -20% applied.' : 'Đã áp dụng ưu đãi giờ chót -20%.'}
+                    </p>
+                  )}
+                  <p className="mt-1 text-sm font-semibold">
+                    {isEnglish ? 'Final total: ' : 'Tổng tiền cuối cùng: '}
+                    {formatPrice(group.passengers.reduce((total, passenger) => total + Number(passenger.gia_ve), 0), isEnglish)}
                   </p>
                   {group.passengers[0]?.noi_dung_chuyen_khoan && (
                     <p className="mt-1 text-xs text-slate-500">
@@ -783,12 +799,19 @@ export function TicketsPage() {
               </p>
             </div>
             <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-              <p className="text-xs font-medium text-slate-500">{isEnglish ? 'Listed fare' : 'Giá niêm yết'}</p>
+              <p className="text-xs font-medium text-slate-500">{isEnglish ? 'Fare due' : 'Giá vé áp dụng'}</p>
               <p className="mt-1 font-semibold">
                 {editing.so_ghe
                   ? formatPrice(Number(editing.gia_ve), isEnglish)
                   : '—'}
               </p>
+              {editingId === null && selectedFlight?.is_last_minute_discount && (
+                <p className="mt-1 text-xs font-semibold text-orange-700 dark:text-orange-300">
+                  {editing.so_ghe
+                    ? (isEnglish ? 'Last-minute offer -20% applied.' : 'Áp dụng ưu đãi giờ chót -20%')
+                    : (isEnglish ? 'Last-minute offer -20%; fare updates when a seat class is selected.' : 'Áp dụng ưu đãi giờ chót -20%; giá tự cập nhật khi chọn ghế/hạng vé.')}
+                </p>
+              )}
             </div>
           </div>
           <section aria-label={isEnglish ? 'Aircraft seat map' : 'Sơ đồ chỗ ngồi máy bay'} className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
@@ -812,7 +835,7 @@ export function TicketsPage() {
                       ...editing,
                       so_ghe: seat,
                       hang_ve: lockedTicketClass ?? ticketClass,
-                      gia_ve: lockedTicketClass ? editing.gia_ve : String(SEAT_CLASS_PRICES[ticketClass]),
+                      gia_ve: lockedTicketClass ? editing.gia_ve : String(fareForFlight(selectedFlight, ticketClass)),
                     })
                   }}
                 />
@@ -950,7 +973,7 @@ export function TicketsPage() {
                 >
                   <span className="block font-semibold">{index + 1}. {passenger.ho_ten}</span>
                   <span className="mt-1 block text-xs text-slate-500">
-                    {ticketClassLabel(passenger.hang_ve, isEnglish)} · {isEnglish ? 'Preferred' : 'Ưu tiên'} {passenger.ghe_uu_tien ?? '—'} · {isEnglish ? 'Assigned' : 'Xác nhận'} {approvalSeats[passenger.id] || '—'}
+                    {ticketClassLabel(passenger.hang_ve, isEnglish)} · {formatPrice(passenger.gia_ve, isEnglish)} · {isEnglish ? 'Preferred' : 'Ưu tiên'} {passenger.ghe_uu_tien ?? '—'} · {isEnglish ? 'Assigned' : 'Xác nhận'} {approvalSeats[passenger.id] || '—'}
                   </span>
                 </button>
               ))}
@@ -975,9 +998,14 @@ export function TicketsPage() {
               />
             </section>
             <p className="text-sm font-semibold">
-              {isEnglish ? 'Listed fare: ' : 'Giá niêm yết: '}
-              {approvedSeatClass ? formatPrice(SEAT_CLASS_PRICES[approvedSeatClass], isEnglish) : '—'}
+              {isEnglish ? 'Fare due: ' : 'Giá vé áp dụng: '}
+              {approvalPassenger ? formatPrice(approvalPassenger.gia_ve, isEnglish) : '—'}
             </p>
+            {approvalPassenger && approvalPassenger.gia_ve < SEAT_CLASS_PRICES[approvalPassenger.hang_ve] && (
+              <p className="text-xs font-semibold text-orange-700 dark:text-orange-300">
+                {isEnglish ? 'Last-minute offer -20% applied.' : 'Đã áp dụng ưu đãi giờ chót -20%.'}
+              </p>
+            )}
               </>
             )}
             <p className="text-xs leading-5 text-amber-700 dark:text-amber-400">
