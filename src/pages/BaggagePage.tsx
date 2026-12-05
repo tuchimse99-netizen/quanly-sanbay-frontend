@@ -35,7 +35,11 @@ type Baggage = {
   diem_den: string
   gio_khoihanh: string
 }
-type BaggageResponse = { status: 'success' | 'error'; data?: Baggage[]; message?: string }
+type BaggageResponse = {
+  status: 'success' | 'error'
+  data?: Array<Omit<Baggage, 'trang_thai'> & { trang_thai: string }>
+  message?: string
+}
 type TicketResponse = { status: 'success' | 'error'; data?: Ticket[]; message?: string }
 type MutationResponse = { status: 'success' | 'error'; message?: string }
 type BaggageForm = {
@@ -83,7 +87,19 @@ function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Đã xảy ra lỗi không xác định.'
 }
 
-function statusLabel(status: BaggageStatus, isEnglish: boolean): string {
+function normalizeBaggageStatus(status: string): BaggageStatus {
+  const normalized = ['Da giao khach', 'Đã giao khách'].includes(status)
+    ? 'Da hoan thanh chuyen bay'
+    : status
+  const knownStatus = baggageStatuses.find((candidate) => candidate === normalized)
+  if (!knownStatus) throw new Error(`API trả về trạng thái hành lý không hỗ trợ: ${status}`)
+  return knownStatus
+}
+
+function statusLabel(status: string, isEnglish: boolean): string {
+  const normalized = ['Da giao khach', 'Đã giao khách'].includes(status)
+    ? 'Da hoan thanh chuyen bay'
+    : status
   const labels: Record<BaggageStatus, { vi: string; en: string }> = {
     'Chua tiep nhan': { vi: 'Chưa tiếp nhận', en: 'Not received' },
     'Da tiep nhan': { vi: 'Đã tiếp nhận', en: 'Received' },
@@ -91,7 +107,10 @@ function statusLabel(status: BaggageStatus, isEnglish: boolean): string {
     'Da hoan thanh chuyen bay': { vi: 'Đã hoàn thành chuyến bay', en: 'Flight completed' },
     'That lac': { vi: 'Thất lạc', en: 'Lost' },
   }
-  return labels[status][isEnglish ? 'en' : 'vi']
+  const knownStatus = baggageStatuses.find((candidate) => candidate === normalized)
+  return knownStatus
+    ? labels[knownStatus][isEnglish ? 'en' : 'vi']
+    : (isEnglish ? 'Unknown status' : 'Trạng thái không xác định')
 }
 
 function ticketOption(ticket: Ticket): string {
@@ -138,9 +157,15 @@ export function BaggagePage() {
       if (ticketResponse.data.status !== 'success' || !Array.isArray(ticketResponse.data.data)) {
         throw new Error(ticketResponse.data.message || 'API không trả về danh sách vé hợp lệ.')
       }
-      setBaggage(baggageResponse.data.data)
+      const normalizedBaggage = baggageResponse.data.data.map((item) => ({
+        ...item,
+        trang_thai: normalizeBaggageStatus(item.trang_thai),
+      }))
+      setBaggage(normalizedBaggage)
       setTickets(ticketResponse.data.data)
     } catch (error) {
+      setBaggage([])
+      setTickets([])
       setLoadError(`Không tải được dữ liệu hành lý: ${getErrorMessage(error)}`)
     } finally {
       setIsLoading(false)
