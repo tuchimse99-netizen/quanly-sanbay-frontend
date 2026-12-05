@@ -6,7 +6,7 @@ import { PageHeader } from '../components/common/PageHeader'
 import { Button } from '../components/common/Button'
 import { useAppStore } from '../store/useAppStore'
 import { api } from '../lib/api'
-import { useAuth } from '../auth/AuthProvider'
+import { hasRequiredRole, useAuth } from '../auth/AuthProvider'
 
 const tabs = [
   { id: 'general', label: { en: 'General', vi: 'Chung' }, icon: SettingsIcon },
@@ -71,9 +71,10 @@ function PasswordField({
 
 export function SettingsPage() {
   const { theme, setTheme, addToast, language } = useAppStore()
-  const { updateUser } = useAuth()
+  const { user, updateUser } = useAuth()
+  const canManageGeneral = hasRequiredRole(user?.role, 'Administrator')
   const isVietnamese = language === 'vi'
-  const [tab, setTab] = useState('general')
+  const [tab, setTab] = useState(() => canManageGeneral ? 'general' : 'profile')
   const [storeName, setStoreName] = useState('')
   const [email, setEmail] = useState('')
   const [profileName, setProfileName] = useState('')
@@ -173,27 +174,28 @@ export function SettingsPage() {
     setIsLoading(true)
     setLoadError('')
     try {
-      const [settingsResponse, profileResponse] = await Promise.all([
-        api.get<ApiResult>('/settings_api.php'),
+      const [profileResponse, settingsResponse] = await Promise.all([
         api.get<ApiResult>('/profile_api.php'),
+        canManageGeneral ? api.get<ApiResult>('/settings_api.php') : Promise.resolve(undefined),
       ])
-      const settings = settingsResponse.data
       const profile = profileResponse.data
 
-      if (settings.status !== 'success' || !settings.data) {
-        throw new Error(settings.message || 'General settings could not be loaded.')
-      }
       if (profile.status !== 'success' || !profile.data) {
         throw new Error(profile.message || 'The account profile could not be loaded.')
       }
 
-      const name = settings.data.store_name ?? ''
-      const adminEmail = settings.data.admin_email ?? ''
-      setStoreName(name)
-      setEmail(adminEmail)
-      if (name) {
-        localStorage.setItem('store_name', name)
-        window.dispatchEvent(new Event('store_name_updated'))
+      if (settingsResponse) {
+        const settings = settingsResponse.data
+        if (settings.status !== 'success' || !settings.data) {
+          throw new Error(settings.message || 'General settings could not be loaded.')
+        }
+        const name = settings.data.store_name ?? ''
+        setStoreName(name)
+        setEmail(settings.data.admin_email ?? '')
+        if (name) {
+          localStorage.setItem('store_name', name)
+          window.dispatchEvent(new Event('store_name_updated'))
+        }
       }
 
       setProfileName(profile.data.full_name ?? '')
@@ -208,9 +210,10 @@ export function SettingsPage() {
 
   useEffect(() => {
     void loadSettings()
-  }, [])
+  }, [canManageGeneral])
 
   const saveGeneral = async () => {
+    if (!canManageGeneral) return
     setIsSaving(true)
     try {
       const { data: result } = await api.post<ApiResult>('/settings_api.php', {
@@ -288,6 +291,14 @@ export function SettingsPage() {
     <>
       <PageHeader title={copy.title} description={copy.description} />
 
+      {!canManageGeneral && (
+        <p role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">
+          {isVietnamese
+            ? 'Chế độ nhân viên: bạn có thể cập nhật hồ sơ, đổi mật khẩu và tùy chỉnh giao diện cá nhân.'
+            : 'Staff mode: you can update your profile, change your password, and customize your personal appearance.'}
+        </p>
+      )}
+
       {loadError && (
         <div role="alert" className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">
           <p>{copy.loadFailure} {loadError}</p>
@@ -297,7 +308,7 @@ export function SettingsPage() {
 
       <div className="grid gap-5 lg:grid-cols-[220px_1fr]">
         <nav aria-label={copy.title} className="rounded-2xl border border-slate-200 bg-white p-2 shadow-soft dark:border-slate-800 dark:bg-slate-900">
-          {tabs.map((item) => {
+          {tabs.filter((item) => canManageGeneral || item.id !== 'general').map((item) => {
             const Icon = item.icon
             return (
               <button
@@ -322,7 +333,7 @@ export function SettingsPage() {
             <div className="py-12 text-center text-sm text-slate-500" role="status">{copy.loading}</div>
           ) : (
             <>
-              {tab === 'general' && (
+              {canManageGeneral && tab === 'general' && (
                 <section className="max-w-2xl space-y-5">
                   <div>
                     <h2 className="font-semibold text-slate-900 dark:text-white">{copy.generalTitle}</h2>

@@ -36,7 +36,7 @@ const navigation = [
   { name: { en: 'Analytics', vi: 'Thống kê' }, href: '/analytics', icon: BarChart3, roles: ['Administrator'], badgeKey: null },
   { name: { en: 'Employee Accounts', vi: 'Quản lý tài khoản của nhân viên' }, href: '/staff', icon: UserRoundCog, roles: ['Administrator'], badgeKey: 'staff' },
   { name: { en: 'Announcements & Dispatch', vi: 'Thông báo & Điều phối' }, href: '/messages', icon: MessageSquare, roles: ['Administrator', 'Nhân viên'], badgeKey: null },
-  { name: { en: 'Settings', vi: 'Cài đặt' }, href: '/settings', icon: Settings, roles: ['Administrator'], badgeKey: null },
+  { name: { en: 'Settings', vi: 'Cài đặt' }, href: '/settings', icon: Settings, roles: ['Administrator', 'Nhân viên'], badgeKey: null },
 ]
 
 export function Sidebar() {

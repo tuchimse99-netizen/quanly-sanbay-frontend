@@ -13,6 +13,7 @@ const titles: Record<string, { en: string; vi: string }> = {
   '/tickets': { en: 'Tickets & Check-in', vi: 'Vé & Check-in' },
   '/passengers': { en: 'Passengers', vi: 'Hành khách' },
   '/analytics': { en: 'Analytics', vi: 'Thống kê' },
+  '/statistics': { en: 'Analytics', vi: 'Thống kê' },
   '/staff': { en: 'Employee Accounts', vi: 'Quản lý tài khoản của nhân viên' },
   '/messages': { en: 'Announcements & Dispatch', vi: 'Thông báo & Điều phối' },
   '/settings': { en: 'Settings', vi: 'Cài đặt' },

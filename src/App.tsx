@@ -36,15 +36,16 @@ export default function App() {
             <Route path="/categories" element={<Navigate to="/infrastructure" replace />} />
             <Route path="/tickets" element={<TicketsPage />} />
             <Route path="/baggage" element={<BaggagePage />} />
+            <Route path="/passengers" element={<PassengersPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
             <Route path="/orders" element={<Navigate to="/tickets" replace />} />
             <Route path="/messages" element={<MessagesPage />} />
             <Route element={<RequireRole role="Administrator" />}>
               <Route path="/analytics" element={<AnalyticsPage />} />
-              <Route path="/passengers" element={<PassengersPage />} />
+              <Route path="/statistics" element={<AnalyticsPage />} />
               <Route path="/customers" element={<Navigate to="/customer-accounts" replace />} />
               <Route path="/customer-accounts" element={<CustomerAccountsPage />} />
               <Route path="/staff" element={<StaffPage />} />
-              <Route path="/settings" element={<SettingsPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Route>

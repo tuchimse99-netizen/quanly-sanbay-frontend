@@ -12,9 +12,9 @@ export function normalizeUserRole(value: string | number | null | undefined): Us
     return 'Nhân viên'
   }
 
-  const normalized = value.trim().toLowerCase().replace(/\s+/g, ' ')
+  const normalized = value.trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ')
 
-  if (['administrator', 'admin', 'owner', 'quan tri vien', 'quản trị viên', 'superadmin'].includes(normalized)) {
+  if (['administrator', 'admin', 'owner', 'chu san bay', 'chủ sân bay', 'quan tri vien', 'quản trị viên', 'superadmin'].includes(normalized)) {
     return 'Administrator'
   }
 

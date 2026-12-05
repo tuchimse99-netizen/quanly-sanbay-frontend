@@ -200,7 +200,7 @@ export function InfrastructurePage() {
       />
 
       {!canManageInfrastructure && (
-        <p className="mb-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-300">
+        <p className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">
           {isEnglish ? 'Staff mode: gate and runway status is view-only. Infrastructure changes are managed by the airport owner.' : 'Chế độ nhân viên: chỉ tra cứu trạng thái cổng và đường băng. Thay đổi hạ tầng do chủ sân bay quản lý.'}
         </p>
       )}

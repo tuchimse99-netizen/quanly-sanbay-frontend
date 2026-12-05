@@ -217,6 +217,12 @@ export function AircraftPage() {
         }
       />
 
+      {!canManage && (
+        <p role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">
+          {isEnglish ? 'Staff mode: aircraft records are view-only.' : 'Chế độ nhân viên: chỉ xem thông tin máy bay.'}
+        </p>
+      )}
+
       <div className="rounded-2xl border border-slate-200 bg-white shadow-soft dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 md:flex-row dark:border-slate-800">
           <div className="relative flex-1">
