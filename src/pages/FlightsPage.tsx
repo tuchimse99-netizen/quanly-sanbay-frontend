@@ -12,7 +12,7 @@ import { EmptyState } from '../components/common/EmptyState'
 import axios from 'axios'
 import { api } from '../lib/api'
 import { airlineLogoSource, findAirline, findAirlineByName } from '../lib/airlineBranding'
-import { flightDisplayStatusLabel, flightStatusLabel } from '../lib/flightStatus'
+import { flightDisplayStatus, flightDisplayStatusLabel, flightStatusLabel } from '../lib/flightStatus'
 import { getProfileImage, loadProfileImages } from '../lib/profileImages'
 import { airportLabel, airportValue, domesticAirports, normalizeAirportValue } from '../lib/vietnamAirports'
 import { effectiveSeatCapacity } from '../lib/seatConfiguration'
@@ -65,6 +65,7 @@ type AirlineResponse = {
   message?: string
 }
 type AssignmentFilter = 'All' | 'Incomplete' | 'Complete'
+type FlightStatusFilter = 'All' | FlightStatus | 'Scheduled'
 
 const blankFlight: FlightForm = {
   ma_chuyenbay: '',
@@ -176,7 +177,7 @@ export function FlightsPage() {
   const [aircraft, setAircraft] = useState<Aircraft[]>([])
   const [airlines, setAirlines] = useState<Airline[]>([])
   const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState<'All' | FlightStatus>('All')
+  const [statusFilter, setStatusFilter] = useState<FlightStatusFilter>('All')
   const [assignmentFilter, setAssignmentFilter] = useState<AssignmentFilter>('All')
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<FlightForm>(blankFlight)
@@ -306,7 +307,7 @@ export function FlightsPage() {
       const matchesAssignment = assignmentFilter === 'All'
         || (assignmentFilter === 'Incomplete' ? needsAssignment : !needsAssignment)
       return matchesSearch
-        && (statusFilter === 'All' || flight.trang_thai === statusFilter)
+        && (statusFilter === 'All' || flightDisplayStatus(flight.trang_thai, flight.gio_khoihanh) === statusFilter)
         && matchesAssignment
     })
   }, [assignmentFilter, flights, search, statusFilter])
@@ -507,10 +508,11 @@ export function FlightsPage() {
           </div>
           <select
             value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value as 'All' | FlightStatus)}
+            onChange={(event) => setStatusFilter(event.target.value as FlightStatusFilter)}
             className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
           >
             <option value="All">{isEnglish ? 'All statuses' : 'Tất cả trạng thái'}</option>
+            <option value="Scheduled">{isEnglish ? 'Scheduled / On sale' : 'Đã lên lịch / Mở bán'}</option>
             <option value="Dung gio">{flightStatusLabel('Dung gio', isEnglish)}</option>
             <option value="Hoan">{isEnglish ? 'Delayed' : 'Hoãn'}</option>
             <option value="Dang bay">{isEnglish ? 'In flight' : 'Đang bay'}</option>
