@@ -12,7 +12,7 @@ import { EmptyState } from '../components/common/EmptyState'
 import axios from 'axios'
 import { api } from '../lib/api'
 import { airlineLogoSource, findAirline, findAirlineByName } from '../lib/airlineBranding'
-import { flightStatusLabel } from '../lib/flightStatus'
+import { flightDisplayStatusLabel, flightStatusLabel } from '../lib/flightStatus'
 import { getProfileImage, loadProfileImages } from '../lib/profileImages'
 import { airportLabel, airportValue, domesticAirports, normalizeAirportValue } from '../lib/vietnamAirports'
 import { effectiveSeatCapacity } from '../lib/seatConfiguration'
@@ -630,7 +630,7 @@ export function FlightsPage() {
                         flight.trang_thai === 'Da den' ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400' :
                         'bg-sky-50 text-sky-600 dark:bg-sky-500/20 dark:text-sky-400'
                       }`}>
-                        {flightStatusLabel(flight.trang_thai, isEnglish)}
+                        {flightDisplayStatusLabel(flight.trang_thai, flight.gio_khoihanh, isEnglish)}
                       </span>
                     </td>
                     {canManageFlights && (

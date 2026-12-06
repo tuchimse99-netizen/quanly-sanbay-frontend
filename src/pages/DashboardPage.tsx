@@ -8,7 +8,7 @@ import { Badge } from '../components/common/Badge'
 import { Button } from '../components/common/Button'
 import { EmptyState } from '../components/common/EmptyState'
 import { api } from '../lib/api'
-import { flightStatusLabel } from '../lib/flightStatus'
+import { flightDisplayStatusLabel } from '../lib/flightStatus'
 import { useAppStore } from '../store/useAppStore'
 
 interface DashboardMetrics {
@@ -386,7 +386,7 @@ export function DashboardPage() {
                           <span className="block">{flight.ma_cong || (isEnglish ? 'Unassigned' : 'Chưa phân cổng')}</span>
                           <span className="text-xs text-slate-500">{flight.ma_duong_bang ? `${isEnglish ? 'Runway' : 'Đường băng'} ${flight.ma_duong_bang}` : (isEnglish ? 'No runway assigned' : 'Chưa phân đường băng')}</span>
                         </td>
-                        <td className="px-5 py-4"><Badge value={flightStatusLabel(flight.trang_thai, isEnglish)} /></td>
+                        <td className="px-5 py-4"><Badge value={flightDisplayStatusLabel(flight.trang_thai, flight.gio_khoihanh, isEnglish)} /></td>
                       </tr>
                     ))}
                   </tbody>

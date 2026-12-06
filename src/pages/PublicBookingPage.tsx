@@ -10,10 +10,11 @@ import { SeatMap } from '../components/common/SeatMap'
 import type { SeatReservation } from '../components/common/SeatMap'
 import { ThemeToggleButton } from '../components/common/ThemeToggleButton'
 import { api } from '../lib/api'
+import { flightDisplayStatusLabel } from '../lib/flightStatus'
 import { airportLabel, domesticAirports } from '../lib/vietnamAirports'
 import { effectiveSeatCapacity, hasLastMinuteDiscount, isFlightBookingOpen, seatClassAvailability, SEAT_CLASS_BENEFITS, SEAT_CLASS_ORDER, SEAT_CLASS_PRICES } from '../lib/seatConfiguration'
 import { useAppStore } from '../store/useAppStore'
-import type { TicketClass } from '../types'
+import type { FlightScheduleStatus, TicketClass } from '../types'
 
 type PublicFlight = {
   ma_chuyenbay: string
@@ -23,7 +24,7 @@ type PublicFlight = {
   diem_den: string
   gio_khoihanh: string
   gio_hacanh: string
-  trang_thai_lich: string
+  trang_thai_lich: FlightScheduleStatus
   ma_cong: string | null
   suc_chua: number | null
   so_ghe_may_bay?: number | null
@@ -774,6 +775,9 @@ export function PublicBookingPage() {
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
                               <p className="text-xs text-slate-500 dark:text-slate-400">{flight.hang_hang_khong} · {flight.ma_chuyenbay}</p>
+                              <span className="mt-2 inline-flex rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 dark:bg-sky-500/20 dark:text-sky-300">
+                                {flightDisplayStatusLabel(flight.trang_thai_lich, flight.gio_khoihanh, isEnglish, clockNow)}
+                              </span>
                               <p className="mt-2 font-semibold">{flightAirportLabel(flight.diem_di, isEnglish)} <ArrowRight size={14} className="mx-1 inline text-[#e79070]" /> {flightAirportLabel(flight.diem_den, isEnglish)}</p>
                               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{formatFlightDate(flight.gio_khoihanh, isEnglish)} – {formatFlightDate(flight.gio_hacanh, isEnglish)}</p>
                             </div>
