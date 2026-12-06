@@ -66,6 +66,7 @@ type AirlineResponse = {
 }
 type AssignmentFilter = 'All' | 'Incomplete' | 'Complete'
 type FlightStatusFilter = 'All' | FlightStatus | 'Scheduled'
+type FlightQuickFilter = 'UpcomingOpen' | 'Delayed' | null
 
 const blankFlight: FlightForm = {
   ma_chuyenbay: '',
@@ -179,6 +180,7 @@ export function FlightsPage() {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<FlightStatusFilter>('All')
   const [assignmentFilter, setAssignmentFilter] = useState<AssignmentFilter>('All')
+  const [quickFilter, setQuickFilter] = useState<FlightQuickFilter>(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<FlightForm>(blankFlight)
   const [editingId, setEditingId] = useState<number | null>(null)
@@ -306,11 +308,16 @@ export function FlightsPage() {
       const needsAssignment = !flight.ma_dang_ky || !flight.ma_cong || !flight.ma_duong_bang
       const matchesAssignment = assignmentFilter === 'All'
         || (assignmentFilter === 'Incomplete' ? needsAssignment : !needsAssignment)
+      const matchesQuickFilter = quickFilter === null
+        || (quickFilter === 'UpcomingOpen'
+          ? flight.trang_thai === 'Dung gio' && new Date(flight.gio_khoihanh.replace(' ', 'T')).getTime() > Date.now()
+          : flight.trang_thai === 'Hoan')
       return matchesSearch
         && (statusFilter === 'All' || flightDisplayStatus(flight.trang_thai, flight.gio_khoihanh) === statusFilter)
         && matchesAssignment
+        && matchesQuickFilter
     })
-  }, [assignmentFilter, flights, search, statusFilter])
+  }, [assignmentFilter, flights, quickFilter, search, statusFilter])
 
   const upcomingFlights = useMemo(
     () => flights.filter((flight) => flight.trang_thai !== 'Huy'
@@ -474,15 +481,24 @@ export function FlightsPage() {
       )}
 
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+        <button
+          type="button"
+          onClick={() => setQuickFilter((current) => current === 'UpcomingOpen' ? null : 'UpcomingOpen')}
+          aria-pressed={quickFilter === 'UpcomingOpen'}
+          className={`cursor-pointer rounded-xl border px-4 py-3 text-left transition-colors ${
+            quickFilter === 'UpcomingOpen'
+              ? 'border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30'
+              : 'border-slate-200 bg-white hover:border-amber-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-amber-800'
+          }`}
+        >
           <p className="text-xs text-slate-500">{isEnglish ? 'Upcoming scheduled flights' : 'Chuyến bay sắp tới'}</p>
           <p className="mt-1 text-2xl font-bold">{upcomingFlights.length}</p>
-        </div>
+        </button>
         <button
           type="button"
           onClick={() => setAssignmentFilter((current) => current === 'Incomplete' ? 'All' : 'Incomplete')}
           aria-pressed={assignmentFilter === 'Incomplete'}
-          className={`rounded-xl border px-4 py-3 text-left transition-colors ${
+          className={`cursor-pointer rounded-xl border px-4 py-3 text-left transition-colors ${
             assignmentFilter === 'Incomplete'
               ? 'border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30'
               : 'border-slate-200 bg-white hover:border-amber-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-amber-800'
@@ -491,10 +507,19 @@ export function FlightsPage() {
           <p className="text-xs text-slate-500">{isEnglish ? 'Upcoming flights missing resources' : 'Chuyến thiếu phân công'}</p>
           <p className="mt-1 text-2xl font-bold">{incompleteUpcomingFlights}</p>
         </button>
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+        <button
+          type="button"
+          onClick={() => setQuickFilter((current) => current === 'Delayed' ? null : 'Delayed')}
+          aria-pressed={quickFilter === 'Delayed'}
+          className={`cursor-pointer rounded-xl border px-4 py-3 text-left transition-colors ${
+            quickFilter === 'Delayed'
+              ? 'border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30'
+              : 'border-slate-200 bg-white hover:border-amber-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-amber-800'
+          }`}
+        >
           <p className="text-xs text-slate-500">{isEnglish ? 'Delayed flights' : 'Chuyến đang hoãn'}</p>
           <p className="mt-1 text-2xl font-bold">{upcomingFlights.filter((flight) => flight.trang_thai === 'Hoan').length}</p>
-        </div>
+        </button>
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-white shadow-soft dark:border-slate-800 dark:bg-slate-900">
