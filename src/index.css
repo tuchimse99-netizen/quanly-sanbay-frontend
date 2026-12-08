@@ -185,8 +185,3 @@
 ::view-transition-old(root) {
   z-index: 0;
 }
-/* Họa tiết chấm lưới hàng không siêu nhẹ cho nền trang quản trị ở chế độ Sáng */
-html:not(.dark) main {
-  background-image: radial-gradient(#bae6fd 1.25px, transparent 1.25px);
-  background-size: 24px 24px;
-}
