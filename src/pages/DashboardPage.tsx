@@ -99,9 +99,9 @@ function MetricCard({
   accent: string
 }) {
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-[#dfd4c8] bg-gradient-to-br from-white via-[#fffdfa] to-[#f8f0e9] p-5 shadow-[0_12px_30px_-20px_rgba(70,49,39,0.28)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#d8754e]/40 dark:border-white/10 dark:from-[#191b27] dark:via-[#151724] dark:to-[#211d24] dark:shadow-black/20">
-      <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-[#d8754e]/[0.06] blur-2xl transition-colors group-hover:bg-[#d8754e]/[0.12] dark:bg-[#d8754e]/[0.08]" />
-      <div aria-hidden="true" className="absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-[#d8754e]/35 to-transparent" />
+    <div className="group relative overflow-hidden rounded-2xl border border-sky-200 bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-sky-300 dark:border-white/10 dark:bg-gradient-to-br dark:from-[#191b27] dark:via-[#151724] dark:to-[#211d24] dark:shadow-black/20">
+      <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-sky-500/[0.06] blur-2xl transition-colors group-hover:bg-sky-500/[0.12] dark:bg-[#d8754e]/[0.08]" />
+      <div aria-hidden="true" className="absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-sky-500/35 to-transparent dark:via-[#d8754e]/35" />
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-sm text-slate-500 dark:text-slate-400">{title}</p>
@@ -116,6 +116,7 @@ function MetricCard({
 
 export function DashboardPage() {
   const language = useAppStore((state) => state.language)
+  const theme = useAppStore((state) => state.theme)
   const isEnglish = language === 'en'
   const [metrics, setMetrics] = useState<DashboardMetrics>(zeroMetrics)
   const [upcomingFlights, setUpcomingFlights] = useState<Flight[]>([])
@@ -189,36 +190,42 @@ export function DashboardPage() {
     .filter(({ issues }) => issues.length > 0), [isEnglish, upcomingFlights])
 
   return (
-    <div className="relative isolate -mx-4 -mt-4 min-h-full overflow-hidden bg-gradient-to-br from-[#f8f6f3] via-[#f1f3f6] to-[#f7f3ef] px-4 pb-6 pt-4 dark:from-[#11131d] dark:via-[#171823] dark:to-[#11131d] md:-mx-6 md:-mt-6 md:px-6 md:pt-6 lg:-mx-8 lg:-mt-8 lg:px-8 lg:pt-8">
+    <div className="relative isolate -mx-4 -mt-4 min-h-full overflow-hidden bg-[#eef6fc] px-4 pb-6 pt-4 dark:bg-gradient-to-br dark:from-[#11131d] dark:via-[#171823] dark:to-[#11131d] md:-mx-6 md:-mt-6 md:px-6 md:pt-6 lg:-mx-8 lg:-mt-8 lg:px-8 lg:pt-8">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
-        <div className="absolute -left-40 top-72 h-[30rem] w-[30rem] rounded-full bg-[#d8754e]/[0.07] blur-3xl dark:bg-[#d8754e]/[0.08]" />
-        <div className="absolute -right-48 top-[34rem] h-[34rem] w-[34rem] rounded-full bg-[#c9a66b]/[0.10] blur-3xl dark:bg-[#c9a66b]/[0.07]" />
-        <div className="absolute inset-0 opacity-[0.12] [background-image:radial-gradient(#9b806d_0.7px,transparent_0.7px)] [background-size:22px_22px] dark:opacity-[0.10] dark:[background-image:radial-gradient(#d5b9a2_0.7px,transparent_0.7px)]" />
-        <div className="absolute -right-24 top-[28rem] h-56 w-[70%] -skew-x-[28deg] border-y border-[#c9a66b]/20 bg-gradient-to-b from-white/20 to-transparent dark:border-[#c9a66b]/10 dark:from-white/[0.025]" />
+        <div className="absolute -left-40 top-72 h-[30rem] w-[30rem] rounded-full bg-sky-500/[0.07] blur-3xl dark:bg-[#d8754e]/[0.08]" />
+        <div className="absolute -right-48 top-[34rem] h-[34rem] w-[34rem] rounded-full bg-cyan-500/[0.08] blur-3xl dark:bg-[#c9a66b]/[0.07]" />
+        <div className="absolute inset-0 opacity-[0.12] [background-image:radial-gradient(#7dd3fc_0.7px,transparent_0.7px)] [background-size:22px_22px] dark:opacity-[0.10] dark:[background-image:radial-gradient(#d5b9a2_0.7px,transparent_0.7px)]" />
+        <div className="absolute -right-24 top-[28rem] h-56 w-[70%] -skew-x-[28deg] border-y border-sky-300/40 bg-gradient-to-b from-white/40 to-transparent dark:border-[#c9a66b]/10 dark:from-white/[0.025]" />
       </div>
       <div className="relative z-10">
       <section
-        className="relative isolate mb-6 overflow-hidden rounded-[1.75rem] border border-[#d8c8b6]/50 bg-[#11131d] px-6 py-7 text-white shadow-xl shadow-[#11131d]/10 sm:px-8 sm:py-9 lg:px-10 lg:py-10"
+        className={`relative isolate mb-6 overflow-hidden rounded-[1.75rem] px-6 py-7 text-white shadow-xl shadow-[#11131d]/10 sm:px-8 sm:py-9 lg:px-10 lg:py-10 ${
+          theme === 'light'
+            ? 'border border-sky-300 bg-gradient-to-r from-sky-600 via-sky-500 to-cyan-500'
+            : 'border border-[#d8c8b6]/50 bg-[#11131d]'
+        }`}
         style={{
-          backgroundImage: 'radial-gradient(ellipse at 82% 5%, rgba(216,117,78,.36), transparent 34%), radial-gradient(ellipse at 66% 110%, rgba(201,166,107,.26), transparent 42%), linear-gradient(115deg, #11131d 8%, #191923 58%, #30242a 100%)',
+          backgroundImage: theme === 'dark'
+            ? 'radial-gradient(ellipse at 82% 5%, rgba(216,117,78,.36), transparent 34%), radial-gradient(ellipse at 66% 110%, rgba(201,166,107,.26), transparent 42%), linear-gradient(115deg, #11131d 8%, #191923 58%, #30242a 100%)'
+            : undefined,
         }}
       >
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="absolute -right-20 -top-36 h-80 w-80 rounded-full border border-white/10 bg-white/[0.03] sm:-right-8 sm:-top-44 sm:h-[28rem] sm:w-[28rem]" />
           <div className="absolute -right-10 -top-28 h-64 w-64 rounded-full border border-[#e7b994]/20 sm:right-6 sm:-top-32 sm:h-80 sm:w-80" />
           <div className="absolute -bottom-16 right-0 h-32 w-[56%] skew-x-[-28deg] border-t border-white/10 bg-gradient-to-b from-white/[0.06] to-transparent sm:h-44" />
-          <Plane className="absolute right-8 top-8 h-28 w-28 -rotate-12 text-[#f4d3bc]/20 sm:right-20 sm:top-10 sm:h-44 sm:w-44" strokeWidth={0.8} />
-          <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-[#d8754e]/70 to-transparent" />
+          <Plane className="absolute right-8 top-8 h-28 w-28 -rotate-12 text-white/20 dark:text-[#f4d3bc]/20 sm:right-20 sm:top-10 sm:h-44 sm:w-44" strokeWidth={0.8} />
+          <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-white/50 to-transparent dark:via-[#d8754e]/70" />
         </div>
         <div className="relative z-10 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-2xl">
-            <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.28em] text-[#e7b994]">
+            <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.28em] text-white/75 dark:text-[#e7b994]">
               {isEnglish ? 'Airport operations' : 'Điều hành sân bay'}
             </p>
-            <h1 className="text-3xl font-bold tracking-tight text-[#f5efe5] sm:text-4xl">
+            <h1 className="text-3xl font-bold tracking-tight text-white dark:text-[#f5efe5] sm:text-4xl">
               {isEnglish ? 'Airport Overview' : 'Tổng quan Sân bay'}
             </h1>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-slate-300 sm:text-base">
+            <p className="mt-3 max-w-xl text-sm leading-6 text-white/85 dark:text-slate-300 sm:text-base">
               {isEnglish ? 'Current flight, passenger, and airport infrastructure status.' : 'Tình hình chuyến bay, hành khách và năng lực hạ tầng từ dữ liệu hiện tại.'}
             </p>
           </div>
@@ -270,7 +277,7 @@ export function DashboardPage() {
                 ? `${metrics.flights_today} today · ${metrics.upcoming_flights} upcoming · ${metrics.flights_in_air} in flight · ${metrics.flights_arrived} arrived · ${metrics.today_delayed_flights} delayed · ${metrics.today_cancelled_flights} cancelled`
                 : `${metrics.flights_today} hôm nay · ${metrics.upcoming_flights} sắp khởi hành · ${metrics.flights_in_air} đang bay · ${metrics.flights_arrived} đã đến · ${metrics.today_delayed_flights} hoãn · ${metrics.today_cancelled_flights} hủy`}
               icon={<Plane size={20} />}
-              accent="bg-[#f8e9df] text-[#ad5636] dark:bg-[#d8754e]/15 dark:text-[#e79070]"
+              accent="bg-sky-100 text-sky-700 dark:bg-[#d8754e]/15 dark:text-[#e79070]"
             />
             <MetricCard
               title={isEnglish ? 'Passengers' : 'Hành khách'}
@@ -306,7 +313,7 @@ export function DashboardPage() {
             />
           </div>
 
-          <section aria-label={isEnglish ? 'Operational attention' : 'Lưu ý điều hành'} className="mt-5 overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-soft dark:border-amber-900/50 dark:bg-slate-900">
+          <section aria-label={isEnglish ? 'Operational attention' : 'Lưu ý điều hành'} className="mt-5 overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-sm dark:border-amber-900/50 dark:bg-slate-900 dark:shadow-soft">
             <div className="flex flex-col gap-1 border-b border-amber-100 px-5 py-4 dark:border-amber-900/40 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="font-semibold text-slate-900 dark:text-white">{isEnglish ? 'Operational attention' : 'Lưu ý điều hành'}</h2>
@@ -338,8 +345,8 @@ export function DashboardPage() {
             )}
           </section>
 
-          <section className="mt-5 overflow-hidden rounded-2xl border border-[#dfd4c8] bg-white/95 shadow-[0_18px_42px_-28px_rgba(70,49,39,0.3)] backdrop-blur-sm dark:border-white/10 dark:bg-[#171925]/90 dark:shadow-black/20">
-            <div className="flex flex-col gap-3 border-b border-[#e8dfd6] bg-gradient-to-r from-[#fffdfa] to-[#f8f0e9] px-5 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/10 dark:from-[#1b1d29] dark:to-[#211d24]">
+          <section className="mt-5 overflow-hidden rounded-2xl border border-sky-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#171925]/90 dark:shadow-black/20">
+            <div className="flex flex-col gap-3 border-b border-sky-200 bg-sky-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/10 dark:bg-gradient-to-r dark:from-[#1b1d29] dark:to-[#211d24]">
               <div>
                 <h2 className="font-semibold text-slate-900 dark:text-white">{isEnglish ? 'Upcoming flights' : 'Chuyến bay sắp khởi hành'}</h2>
                 <p className="text-xs text-slate-500">{isEnglish ? 'Non-cancelled flights, ordered by departure time' : 'Các chuyến chưa hủy, sắp xếp theo giờ khởi hành'}</p>
@@ -357,7 +364,7 @@ export function DashboardPage() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[880px] text-left text-sm">
-                  <thead className="bg-[#faf7f3] text-xs text-slate-500 dark:bg-white/[0.025]">
+                  <thead className="bg-sky-50 text-xs text-slate-500 dark:bg-white/[0.025]">
                     <tr>
                       <th className="px-5 py-3">{isEnglish ? 'Flight' : 'Chuyến bay'}</th>
                       <th className="px-5 py-3">{isEnglish ? 'Aircraft' : 'Máy bay'}</th>
@@ -369,7 +376,7 @@ export function DashboardPage() {
                   </thead>
                   <tbody>
                     {upcomingFlights.map((flight) => (
-                      <tr key={flight.id} className="border-t border-[#eee7df] transition-colors hover:bg-[#fcf8f4] dark:border-white/[0.06] dark:hover:bg-white/[0.025]">
+                      <tr key={flight.id} className="border-t border-sky-100 transition-colors hover:bg-sky-50 dark:border-white/[0.06] dark:hover:bg-white/[0.025]">
                         <td className="px-5 py-4">
                           <span className="block font-semibold text-slate-900 dark:text-white">{flight.ma_chuyenbay}</span>
                           <span className="text-xs text-slate-500">{flight.hang_hang_khong}</span>
@@ -396,7 +403,7 @@ export function DashboardPage() {
           </section>
 
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <Link to="/tickets" className="group relative overflow-hidden rounded-2xl border border-[#dfd4c8] bg-gradient-to-br from-white to-[#f8f0e9] p-5 shadow-[0_12px_30px_-20px_rgba(70,49,39,0.28)] transition-all hover:-translate-y-0.5 hover:border-[#d8754e]/50 dark:border-white/10 dark:from-[#191b27] dark:to-[#211d24] dark:hover:border-[#d8754e]/60">
+            <Link to="/tickets" className="group relative overflow-hidden rounded-2xl border border-sky-200 bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-sky-300 dark:border-white/10 dark:bg-gradient-to-br dark:from-[#191b27] dark:to-[#211d24] dark:shadow-[0_12px_30px_-20px_rgba(70,49,39,0.28)] dark:hover:border-[#d8754e]/60">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-slate-500 dark:text-slate-400">{isEnglish ? 'Tickets created today' : 'Vé tạo hôm nay'}</p>
@@ -405,7 +412,7 @@ export function DashboardPage() {
                 <TicketIconWithArrow />
               </div>
             </Link>
-            <Link to="/tickets" className="group relative overflow-hidden rounded-2xl border border-[#dfd4c8] bg-gradient-to-br from-white to-[#f7f1e4] p-5 shadow-[0_12px_30px_-20px_rgba(70,49,39,0.28)] transition-all hover:-translate-y-0.5 hover:border-[#c9a66b]/60 dark:border-white/10 dark:from-[#191b27] dark:to-[#211f21] dark:hover:border-[#c9a66b]/60">
+            <Link to="/tickets" className="group relative overflow-hidden rounded-2xl border border-sky-200 bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-sky-300 dark:border-white/10 dark:bg-gradient-to-br dark:from-[#191b27] dark:to-[#211f21] dark:shadow-[0_12px_30px_-20px_rgba(70,49,39,0.28)] dark:hover:border-[#c9a66b]/60">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-slate-500 dark:text-slate-400">{isEnglish ? 'Check-ins today' : 'Check-in hôm nay'}</p>
@@ -426,7 +433,7 @@ export function DashboardPage() {
 
 function TicketIconWithArrow() {
   return (
-    <div className="rounded-xl bg-[#f8e9df] p-2.5 text-[#ad5636] transition-colors group-hover:bg-[#f3dfd1] dark:bg-[#d8754e]/15 dark:text-[#e79070] dark:group-hover:bg-[#d8754e]/20">
+    <div className="rounded-xl bg-sky-100 p-2.5 text-sky-700 transition-colors group-hover:bg-sky-200 dark:bg-[#d8754e]/15 dark:text-[#e79070] dark:group-hover:bg-[#d8754e]/20">
       <Ticket size={20} />
     </div>
   )

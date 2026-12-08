@@ -5,6 +5,7 @@ import axios from 'axios'
 import { Plane } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
+import { useAppStore } from '../store/useAppStore'
 
 interface LocationState {
   from?: string
@@ -12,6 +13,7 @@ interface LocationState {
 
 export function LoginPage() {
   const { signIn, status } = useAuth()
+  const theme = useAppStore((state) => state.theme)
   const location = useLocation()
   const navigate = useNavigate()
   const [username, setUsername] = useState('')
@@ -42,8 +44,13 @@ export function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-10 dark:bg-slate-950">
-      <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-soft dark:border-slate-800 dark:bg-slate-900">
+    <main className="relative isolate flex min-h-screen items-center justify-center bg-[url('/login-bg.jpg')] bg-cover bg-center bg-fixed px-4 py-10">
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 -z-10"
+        style={{ backgroundColor: theme === 'dark' ? 'rgba(11, 15, 25, 0.72)' : 'rgba(244, 249, 253, 0.45)' }}
+      />
+      <div className="w-full max-w-md rounded-3xl border border-sky-200 bg-white p-8 shadow-soft dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-7 text-center">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-600 text-white">
             <Plane size={26} />
@@ -77,7 +84,7 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="flex h-11 w-full items-center justify-center rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex h-11 w-full items-center justify-center rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#d8754e] dark:hover:bg-[#b95838]"
           >
             {isSubmitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
           </button>

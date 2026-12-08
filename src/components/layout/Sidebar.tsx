@@ -179,20 +179,20 @@ export function Sidebar() {
         className="fixed inset-0 z-40 bg-slate-950/40 md:hidden"
       />
     )}
-    <aside className={`fixed inset-y-0 left-0 z-50 isolate flex h-full w-64 shrink-0 flex-col overflow-hidden border-r border-[#e5e0dc] bg-gradient-to-b from-[#fffdfa] via-white to-[#f7f3ef] text-slate-700 shadow-sm transition-all duration-200 md:relative md:inset-auto md:z-auto md:translate-x-0 dark:border-white/[0.08] dark:from-[#101421] dark:via-[#111624] dark:to-[#151722] dark:text-slate-300 select-none ${
+    <aside className={`fixed inset-y-0 left-0 z-50 isolate flex h-full w-64 shrink-0 flex-col overflow-hidden border-r border-sky-200 bg-white text-slate-700 shadow-sm transition-all duration-200 md:relative md:inset-auto md:z-auto md:translate-x-0 dark:border-white/[0.08] dark:bg-gradient-to-b dark:from-[#101421] dark:via-[#111624] dark:to-[#151722] dark:text-slate-300 select-none ${
       isCollapsed ? 'md:w-20' : 'md:w-64'
     } ${
       mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
     }`}>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
-        <div className="absolute -left-24 -top-20 h-56 w-56 rounded-full bg-[#d8754e]/[0.06] blur-3xl dark:bg-[#d8754e]/[0.08]" />
-        <div className="absolute -bottom-28 -right-24 h-64 w-64 rounded-full bg-[#c9a66b]/[0.08] blur-3xl dark:bg-[#c9a66b]/[0.05]" />
-        <div className="absolute inset-0 opacity-[0.12] [background-image:radial-gradient(#9b806d_0.7px,transparent_0.7px)] [background-size:20px_20px] dark:opacity-[0.08] dark:[background-image:radial-gradient(#d5b9a2_0.7px,transparent_0.7px)]" />
+        <div className="absolute -left-24 -top-20 h-56 w-56 rounded-full bg-sky-500/[0.04] blur-3xl dark:bg-[#d8754e]/[0.08]" />
+        <div className="absolute -bottom-28 -right-24 h-64 w-64 rounded-full bg-cyan-500/[0.05] blur-3xl dark:bg-[#c9a66b]/[0.05]" />
+        <div className="absolute inset-0 opacity-[0.12] [background-image:radial-gradient(#7dd3fc_0.7px,transparent_0.7px)] [background-size:20px_20px] dark:opacity-[0.08] dark:[background-image:radial-gradient(#d5b9a2_0.7px,transparent_0.7px)]" />
       </div>
       {/* Brand Header */}
-      <div className={`relative z-10 flex h-16 shrink-0 items-center border-b border-[#e8dfd6] bg-white/40 px-5 backdrop-blur-sm dark:border-white/[0.08] dark:bg-white/[0.015] ${isCollapsed ? 'justify-center md:px-2' : 'justify-between'}`}>
+      <div className={`relative z-10 flex h-16 shrink-0 items-center border-b border-sky-200 bg-white px-5 dark:border-white/[0.08] dark:bg-white/[0.015] ${isCollapsed ? 'justify-center md:px-2' : 'justify-between'}`}>
         <div className={`flex min-w-0 items-center gap-3 ${isCollapsed ? 'md:flex-1 md:justify-center md:gap-0' : ''}`}>
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-[#bd5b3b] via-[#d8754e] to-[#c9a66b] text-white font-bold text-base shadow-md shadow-[#9c5137]/25 ring-1 ring-white/30">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-sky-600 via-sky-500 to-cyan-500 text-white font-bold text-base shadow-md shadow-sky-700/25 ring-1 ring-white/30 dark:from-[#bd5b3b] dark:via-[#d8754e] dark:to-[#c9a66b] dark:shadow-[#9c5137]/25">
             ✈
           </div>
           <div className={`flex flex-col ${isCollapsed ? 'md:hidden' : ''}`}>
@@ -215,7 +215,7 @@ export function Sidebar() {
           title={isCollapsed
             ? (language === 'vi' ? 'Mở rộng thanh bên' : 'Expand sidebar')
             : (language === 'vi' ? 'Thu gọn thanh bên' : 'Collapse sidebar')}
-          className={`hidden shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-[#f3e9e1] hover:text-[#a95034] md:flex dark:text-slate-400 dark:hover:bg-white/[0.07] dark:hover:text-[#e79070] ${isCollapsed ? 'h-6 w-6' : 'h-8 w-8'}`}
+          className={`hidden shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-sky-50 hover:text-sky-700 md:flex dark:text-slate-400 dark:hover:bg-white/[0.07] dark:hover:text-[#e79070] ${isCollapsed ? 'h-6 w-6' : 'h-8 w-8'}`}
         >
           {isCollapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={17} />}
         </button>
@@ -261,7 +261,7 @@ export function Sidebar() {
                         <Icon size={18} className={`transition-colors ${
                           isActive
                             ? 'text-sky-600 dark:text-white'
-                            : 'text-slate-400 group-hover:text-[#b95838] dark:group-hover:text-[#e79070]'
+                            : 'text-slate-400 group-hover:text-sky-700 dark:group-hover:text-[#e79070]'
                         }`} />
                         <span className={isCollapsed ? 'md:hidden' : ''}>{itemName}</span>
                       </div>
@@ -294,7 +294,7 @@ export function Sidebar() {
             theme={theme}
             onToggle={toggleTheme}
             ariaLabel={language === 'vi' ? 'Chuyển chế độ Sáng / Tối' : 'Toggle light / dark mode'}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#e8dfd6] bg-white/65 text-slate-600 shadow-sm transition-all hover:border-[#c9a66b]/50 hover:bg-[#fffaf1] dark:border-white/10 dark:bg-white/[0.045] dark:text-slate-300 dark:hover:border-[#c9a66b]/40 dark:hover:bg-white/[0.08]"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-sky-200 bg-white text-slate-600 shadow-sm transition-all hover:border-sky-300 hover:bg-sky-50 dark:border-white/10 dark:bg-white/[0.045] dark:text-slate-300 dark:hover:border-[#c9a66b]/40 dark:hover:bg-white/[0.08]"
           />
         </div>
         <button

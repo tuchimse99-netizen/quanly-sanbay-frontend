@@ -14,7 +14,7 @@ export function AppLayout() {
   }, [theme])
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-slate-50 text-slate-900 dark:bg-[#11131d] dark:text-slate-100">
+    <div className="flex h-screen w-full overflow-hidden bg-[#eef6fc] text-slate-900 dark:bg-[#11131d] dark:text-slate-100">
       {/* Sidebar nằm cố định bên trái */}
       <Sidebar />
 
@@ -22,8 +22,8 @@ export function AppLayout() {
       <div className="flex flex-1 flex-col overflow-hidden min-w-0">
         <Header />
         
-        <main className="flex-1 overflow-y-auto bg-gradient-to-br from-[#faf8f5] via-[#f3f4f6] to-[#f8f3ee] p-4 md:p-6 lg:p-8 dark:from-[#11131d] dark:via-[#151621] dark:to-[#11131d]">
-          <div className="mx-auto max-w-[1600px]">
+        <main className="flex-1 overflow-y-auto bg-[#eef6fc] p-4 md:p-6 lg:p-8 dark:bg-gradient-to-br dark:from-[#11131d] dark:via-[#151621] dark:to-[#11131d]">
+          <div className="admin-content mx-auto max-w-[1600px]">
             <Outlet />
           </div>
         </main>
