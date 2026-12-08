@@ -609,7 +609,7 @@ export function PublicBookingPage() {
       <div
         aria-hidden="true"
         className="fixed inset-0 -z-10 transition-colors"
-        style={{ backgroundColor: theme === 'dark' ? 'rgba(11, 15, 25, 0.82)' : 'rgba(244, 249, 253, 0.35)' }}
+        style={{ backgroundColor: theme === 'dark' ? 'rgba(11, 15, 25, 0.82)' : 'rgba(244, 249, 253, 0.10)' }}
       />
       <header className="border-b border-[#e5e0dc] bg-white/90 backdrop-blur-xl dark:border-white/10 dark:bg-[#11131d]/90">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-y-3 px-3 py-3 sm:flex-nowrap sm:px-5 sm:py-4 lg:px-8">
