@@ -306,7 +306,7 @@ export function DashboardPage() {
               caption={aircraftSummary
                 ? (isEnglish
                   ? `${aircraftSummary.atAirport} at airport/ready · ${aircraftSummary.flying} in flight · ${aircraftSummary.maintenance} under maintenance · ${aircraftSummary.grounded} grounded · ${aircraftSummary.retired} retired`
-                  : `${aircraftSummary.atAirport} tại sân bay/sẵn sàng · ${aircraftSummary.flying} đang bay · ${aircraftSummary.maintenance} đang bảo dưỡng · ${aircraftSummary.grounded} ngừng khai thác · ${aircraftSummary.retired} đã thanh lý`)
+                  : `${aircraftSummary.atAirport} tại sân bay/sẵn sàng · ${aircraftSummary.flying} đang bay · ${aircraftSummary.maintenance} đang bảo dưỡng · ${aircraftSummary.grounded} ngừng hoạt động · ${aircraftSummary.retired} đã thanh lý`)
                 : (isEnglish ? 'Count unavailable' : 'Chưa có số liệu')}
               icon={<PlaneTakeoff size={20} />}
               accent="bg-[#eceaf4] text-[#71628e] dark:bg-[#8e7cb5]/15 dark:text-[#b6a5dc]"

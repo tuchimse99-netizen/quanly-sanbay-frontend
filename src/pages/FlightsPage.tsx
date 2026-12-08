@@ -160,7 +160,7 @@ function aircraftStatusLabel(status: AircraftStatus, isEnglish: boolean): string
     'San sang': { vi: 'Sẵn sàng', en: 'Available' },
     'Dang bay': { vi: 'Đang bay', en: 'In flight' },
     'Bao tri': { vi: 'Đang bảo dưỡng', en: 'Under maintenance' },
-    'Ngung khai thac': { vi: 'Ngừng khai thác', en: 'Grounded' },
+    'Ngung khai thac': { vi: 'Ngừng hoạt động', en: 'Grounded' },
     'Da thanh ly': { vi: 'Đã thanh lý', en: 'Retired' },
   }
   return labels[status][isEnglish ? 'en' : 'vi']
