@@ -48,7 +48,7 @@ export function LoginPage() {
       <div
         aria-hidden="true"
         className="fixed inset-0 -z-10"
-        style={{ backgroundColor: theme === 'dark' ? 'rgba(11, 15, 25, 0.72)' : 'rgba(244, 249, 253, 0.45)' }}
+        style={{ backgroundColor: theme === 'dark' ? 'rgba(11, 15, 25, 0.72)' : 'rgba(244, 249, 253, 0.10)' }}
       />
       <div className="w-full max-w-md rounded-3xl border border-sky-200 bg-white p-8 shadow-soft dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-7 text-center">
