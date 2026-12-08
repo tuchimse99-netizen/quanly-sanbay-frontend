@@ -659,10 +659,10 @@ export function PublicBookingPage() {
             {isEnglish ? 'Let’s start your' : 'Cùng nhau bắt đầu'}
             <span className="block bg-gradient-to-r from-[#e79070] to-[#c9a66b] bg-clip-text text-transparent">{isEnglish ? 'journey together.' : 'hành trình.'}</span>
           </h1>
-          <p className="mt-5 max-w-xl text-base leading-7 text-slate-600 dark:text-slate-400">
+          <p className="mt-5 max-w-xl rounded-xl bg-white/75 px-3.5 py-2.5 text-base font-medium leading-7 text-slate-800 backdrop-blur-sm dark:bg-transparent dark:p-0 dark:font-normal dark:text-slate-300">
             {isEnglish
               ? 'Choose a flight, enter passenger details, and submit a request. Staff will confirm seats and verify any transfer before marking it paid.'
-              : 'Chọn chuyến bay, nhập thông tin hành khách và gửi yêu cầu. Nhân viên xác nhận chỗ và đối chiếu khoản chuyển trước khi ghi nhận đã thanh toán.'}
+              : 'Chọn chuyến bay, nhập thông tin hành khách và gửi yêu cầu.'}
           </p>
 
           <div className="mt-9 grid gap-4 sm:grid-cols-2">
