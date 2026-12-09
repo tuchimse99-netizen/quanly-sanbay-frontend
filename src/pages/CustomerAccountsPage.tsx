@@ -26,6 +26,14 @@ type CustomerAccountDetails = {
   is_active: boolean
   created_at: string
   profiles: CustomerPassengerProfile[]
+  nhat_ky: CustomerAccountAccessLog[]
+}
+
+type CustomerAccountAccessLog = {
+  id: number
+  username: string
+  hanh_dong: string
+  ngay_tao: string
 }
 
 type AccountListResponse = {
@@ -36,7 +44,11 @@ type AccountListResponse = {
 
 type AccountDetailsResponse = {
   status: 'success' | 'error'
-  data?: { account: Omit<CustomerAccountDetails, 'profiles'>; profiles: CustomerPassengerProfile[] }
+  data?: {
+    account: Omit<CustomerAccountDetails, 'profiles' | 'nhat_ky'>
+    profiles: CustomerPassengerProfile[]
+    nhat_ky: CustomerAccountAccessLog[]
+  }
   message?: string
 }
 
@@ -60,6 +72,17 @@ function formatCreatedAt(value: string, isEnglish: boolean): string {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(date)
+}
+
+function formatAccessAction(action: string, isEnglish: boolean): string {
+  const actions: Record<string, { en: string; vi: string }> = {
+    view: { en: 'View saved profile', vi: 'Xem chi tiết hồ sơ' },
+    status_change: { en: 'Change account status', vi: 'Thay đổi trạng thái tài khoản' },
+    status_unchanged: { en: 'Account status unchanged', vi: 'Trạng thái tài khoản không thay đổi' },
+    list: { en: 'View account list', vi: 'Xem danh sách' },
+  }
+  const translatedAction = actions[action]
+  return translatedAction ? translatedAction[isEnglish ? 'en' : 'vi'] : action
 }
 
 export function CustomerAccountsPage() {
@@ -109,10 +132,19 @@ export function CustomerAccountsPage() {
       const { data } = await api.get<AccountDetailsResponse>(
         `/customer_auth_api.php?action=admin_detail&id=${account.id}`,
       )
-      if (data.status !== 'success' || !data.data?.account || !Array.isArray(data.data.profiles)) {
+      if (
+        data.status !== 'success'
+        || !data.data?.account
+        || !Array.isArray(data.data.profiles)
+        || !Array.isArray(data.data.nhat_ky)
+      ) {
         throw new Error(data.message || 'Không thể tải chi tiết tài khoản khách.')
       }
-      setDetails({ ...data.data.account, profiles: data.data.profiles })
+      setDetails({
+        ...data.data.account,
+        profiles: data.data.profiles,
+        nhat_ky: data.data.nhat_ky,
+      })
     } catch (error) {
       setDetailsError(getErrorMessage(error))
     } finally {
@@ -166,6 +198,11 @@ export function CustomerAccountsPage() {
       status: 'Status',
       created: 'Created',
       action: 'Action',
+      recentAccess: 'Recent access log',
+      accessTime: 'Time',
+      accessActor: 'Performed by',
+      accessAction: 'Action',
+      noAccessLogs: 'No recent access activity.',
       details: 'Details',
       active: 'Active',
       inactive: 'Disabled',
@@ -195,6 +232,11 @@ export function CustomerAccountsPage() {
       status: 'Trạng thái',
       created: 'Ngày tạo',
       action: 'Thao tác',
+      recentAccess: 'Nhật ký truy cập gần đây',
+      accessTime: 'Thời gian',
+      accessActor: 'Người thực hiện',
+      accessAction: 'Hành động',
+      noAccessLogs: 'Chưa có hoạt động truy cập gần đây.',
       details: 'Chi tiết',
       active: 'Đang hoạt động',
       inactive: 'Đã khóa',
@@ -363,6 +405,34 @@ export function CustomerAccountsPage() {
                       </dl>
                     </div>
                   ))}
+                </div>
+              )}
+            </section>
+
+            <section>
+              <h3 className="mb-3 text-sm font-bold">{copy.recentAccess}</h3>
+              {details.nhat_ky.length === 0 ? (
+                <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500 dark:bg-slate-800/60">{copy.noAccessLogs}</p>
+              ) : (
+                <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+                  <table className="w-full min-w-[480px] text-left text-xs">
+                    <thead className="bg-slate-50 text-slate-500 dark:bg-slate-800/60">
+                      <tr>
+                        <th className="px-3 py-2 font-medium">{copy.accessTime}</th>
+                        <th className="px-3 py-2 font-medium">{copy.accessActor}</th>
+                        <th className="px-3 py-2 font-medium">{copy.accessAction}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {details.nhat_ky.map((entry) => (
+                        <tr key={entry.id} className="border-t border-slate-100 dark:border-slate-700">
+                          <td className="whitespace-nowrap px-3 py-2 text-slate-600 dark:text-slate-300">{formatCreatedAt(entry.ngay_tao, isEnglish)}</td>
+                          <td className="px-3 py-2 font-medium">{entry.username}</td>
+                          <td className="px-3 py-2">{formatAccessAction(entry.hanh_dong, isEnglish)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </section>
