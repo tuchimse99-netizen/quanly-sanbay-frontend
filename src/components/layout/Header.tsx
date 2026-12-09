@@ -5,7 +5,7 @@ import { useAuth } from '../../auth/AuthProvider'
 import { ThemeToggleButton } from '../common/ThemeToggleButton'
 
 const titles: Record<string, { en: string; vi: string }> = {
-  '/dashboard': { en: 'Overview', vi: 'Tổng quan' },
+  '/dashboard': { en: 'Overview', vi: 'Quản lý sân bay' },
   '/flights': { en: 'Flights', vi: 'Chuyến bay' },
   '/aircraft': { en: 'Aircraft', vi: 'Máy bay' },
   '/airlines': { en: 'Airlines', vi: 'Hãng hàng không' },
