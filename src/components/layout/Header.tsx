@@ -5,18 +5,18 @@ import { useAuth } from '../../auth/AuthProvider'
 import { ThemeToggleButton } from '../common/ThemeToggleButton'
 
 const titles: Record<string, { en: string; vi: string }> = {
-  '/dashboard': { en: 'Overview', vi: 'Quản lý sân bay' },
-  '/flights': { en: 'Flights', vi: 'Chuyến bay' },
-  '/aircraft': { en: 'Aircraft', vi: 'Máy bay' },
-  '/airlines': { en: 'Airlines', vi: 'Hãng hàng không' },
-  '/infrastructure': { en: 'Infrastructure & Gates', vi: 'Hạ tầng & Cổng' },
-  '/tickets': { en: 'Tickets & Check-in', vi: 'Vé & Check-in' },
-  '/passengers': { en: 'Passengers', vi: 'Hành khách' },
-  '/analytics': { en: 'Analytics', vi: 'Thống kê' },
-  '/statistics': { en: 'Analytics', vi: 'Thống kê' },
-  '/staff': { en: 'Employee Accounts', vi: 'Quản lý tài khoản của nhân viên' },
-  '/messages': { en: 'Announcements & Dispatch', vi: 'Thông báo & Điều phối' },
-  '/settings': { en: 'Settings', vi: 'Cài đặt' },
+  '/dashboard': { en: 'Airport Management', vi: 'Quản lý sân bay' },
+  '/flights': { en: 'Airport Management', vi: 'Quản lý sân bay' },
+  '/aircraft': { en: 'Airport Management', vi: 'Quản lý sân bay' },
+  '/airlines': { en: 'Airport Management', vi: 'Quản lý sân bay' },
+  '/infrastructure': { en: 'Airport Management', vi: 'Quản lý sân bay' },
+  '/tickets': { en: 'Airport Management', vi: 'Quản lý sân bay' },
+  '/passengers': { en: 'Airport Management', vi: 'Quản lý sân bay' },
+  '/analytics': { en: 'Airport Management', vi: 'Quản lý sân bay' },
+  '/statistics': { en: 'Airport Management', vi: 'Quản lý sân bay' },
+  '/staff': { en: 'Airport Management', vi: 'Quản lý sân bay' },
+  '/messages': { en: 'Airport Management', vi: 'Quản lý sân bay' },
+  '/settings': { en: 'Airport Management', vi: 'Quản lý sân bay' },
 }
 
 export function Header() {
@@ -25,7 +25,7 @@ export function Header() {
   const location = useLocation()
   const userName = user?.full_name || user?.username || ''
 
-  const currentTitle = titles[location.pathname]?.[language] ?? (language === 'vi' ? 'Quản trị' : 'Admin')
+  const currentTitle = titles[location.pathname]?.[language] ?? (language === 'vi' ? 'Quản lý sân bay' : 'Airport Management')
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-sky-200 bg-white px-4 shadow-sm md:px-6 dark:border-white/[0.08] dark:bg-gradient-to-r dark:from-[#0d1120]/95 dark:via-[#101421]/95 dark:to-[#171722]/95 dark:shadow-black/20">
