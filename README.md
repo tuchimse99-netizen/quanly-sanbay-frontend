@@ -26,7 +26,7 @@ Hệ thống web hỗ trợ **Chủ sân bay, Nhân viên điều hành và Hàn
 - **Quản lý Vé & Check-in (`/tickets`):**
   - Duyệt yêu cầu đặt vé trực tuyến, xuất vé kèm mã đặt chỗ và bán vé trực tiếp tại quầy với cơ chế khóa chống trùng ghế.
 - **Quản lý Hành lý (`/baggage`):**
-  - Theo dõi trạng thái xử lý hành lý từng chặng (`Chưa tiếp nhận` → `Đã tiếp nhận` → `Đã lên máy bay` → `Đã giao khách` / `Thất lạc`) và tự động đồng bộ khi chuyến bay hạ cánh.
+  - Theo dõi trạng thái xử lý hành lý từng chặng (`Chưa tiếp nhận` → `Đã tiếp nhận` → `Đã lên máy bay` → `Đã hoàn thành chuyến bay` / `Thất lạc đồ`) và tự động đồng bộ khi chuyến bay hạ cánh.
 - **Quản lý Đội bay, Hãng hàng không & Hạ tầng (`/aircraft`, `/airlines`, `/infrastructure`):**
   - Quản lý danh mục hãng bay, máy bay, cổng và đường băng; khóa thao tác xóa hoặc bảo trì đối với hạ tầng đang có lịch bay.
 - **Phân quyền & Bảo mật (`/staff`, `/customer-accounts`):**
