@@ -7,7 +7,8 @@ Hệ thống web hỗ trợ Chủ sân bay, Nhân viên điều hành và Hành 
 \- Trang đặt vé dành cho hành khách: https://ntt876x1.vercel.app/dat-ve
 
 ## Video giới thiệu hệ thống: 
-https://drive.google.com/drive/folders/1hSVm3sWqg0mKdUHhZzTEWKSChdgGysQ9?usp=sharing
+
+  https://drive.google.com/drive/folders/1hSVm3sWqg0mKdUHhZzTEWKSChdgGysQ9?usp=sharing
 
 ## 1. Công nghệ sử dụng
 
